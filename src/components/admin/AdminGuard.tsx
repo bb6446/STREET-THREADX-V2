@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import {
   auth,
+  isAdminUser,
   signInWithGoogle,
   signInWithEmail,
   getFriendlyAuthError,
@@ -30,13 +31,13 @@ const DEFAULT_ADMIN_EMAILS = [
 export function isAuthorizedAdminUser(user: User | null): boolean {
   if (!user || user.isAnonymous) return false;
 
-  const configuredUid = (import.meta.env.VITE_ADMIN_UID || '').trim();
-  const configuredEmail = (import.meta.env.VITE_ADMIN_EMAIL || '').trim().toLowerCase();
-
   // Strict UID match takes top priority when VITE_ADMIN_UID is configured
-  if (configuredUid && user.uid === configuredUid) {
+  if (isAdminUser(user)) {
     return true;
   }
+
+  const configuredUid = (import.meta.env?.VITE_ADMIN_UID || '').trim();
+  const configuredEmail = (import.meta.env?.VITE_ADMIN_EMAIL || '').trim().toLowerCase();
 
   // Verified email match (requires emailVerified === true to prevent email spoofing)
   const userEmail = (user.email || '').trim().toLowerCase();

@@ -34,6 +34,7 @@ interface ProductWriteBody {
 export const onRequestGet: PagesFunction = async ({ request, env }) => {
   const authCheck = await verifyAdminRequest(request, env);
   if (!authCheck.ok) return authCheck.response;
+  if (!env?.DB) return errorResponse('D1 database binding (DB) is not configured yet.', 503);
 
   try {
     const res = await env.DB.prepare(
@@ -56,6 +57,7 @@ export const onRequestGet: PagesFunction = async ({ request, env }) => {
 export const onRequestPost: PagesFunction = async ({ request, env }) => {
   const authCheck = await verifyAdminRequest(request, env);
   if (!authCheck.ok) return authCheck.response;
+  if (!env?.DB) return errorResponse('D1 database binding (DB) is not configured yet.', 503);
 
   try {
     let body: ProductWriteBody;

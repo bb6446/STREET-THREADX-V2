@@ -31,6 +31,7 @@ interface ProductUpdateBody {
 export const onRequestPut: PagesFunction<{ id: string }> = async ({ request, env, params }) => {
   const authCheck = await verifyAdminRequest(request, env);
   if (!authCheck.ok) return authCheck.response;
+  if (!env?.DB) return errorResponse('D1 database binding (DB) is not configured yet.', 503);
 
   const productId = sanitizeText(params.id, 128);
   if (!productId || !/^[a-zA-Z0-9_-]+$/.test(productId)) {
@@ -152,6 +153,7 @@ export const onRequestPut: PagesFunction<{ id: string }> = async ({ request, env
 export const onRequestDelete: PagesFunction<{ id: string }> = async ({ request, env, params }) => {
   const authCheck = await verifyAdminRequest(request, env);
   if (!authCheck.ok) return authCheck.response;
+  if (!env?.DB) return errorResponse('D1 database binding (DB) is not configured yet.', 503);
 
   const productId = sanitizeText(params.id, 128);
   if (!productId || !/^[a-zA-Z0-9_-]+$/.test(productId)) {

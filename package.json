@@ -5,9 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "npx tsx server.ts",
-    "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
-    "start": "node dist/server.cjs",
-    "lint": "tsc --noEmit"
+    "build": "vite build",
+    "build:server": "esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
+    "start": "npx tsx server.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit",
+    "lint:rules": "npx eslint firestore.rules",
+    "deploy:rules": "node scripts/deploy-rules.mjs"
   },
   "dependencies": {
     "@google/genai": "^1.38.0",
@@ -51,6 +55,9 @@
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261129.1",
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "eslint": "^10.16.0",
     "firebase-tools": "^15.17.0"
   }
 }

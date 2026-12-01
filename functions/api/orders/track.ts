@@ -15,6 +15,9 @@ import {
 } from '../../types';
 
 export const onRequestGet: PagesFunction = async ({ request, env }) => {
+  if (!env?.DB) {
+    return errorResponse('D1 database binding (DB) is not configured yet.', 503);
+  }
   try {
     const url = new URL(request.url);
     const rawCode = sanitizeText(url.searchParams.get('code') || '', 32).toUpperCase();
@@ -33,9 +36,7 @@ export const onRequestGet: PagesFunction = async ({ request, env }) => {
     }
 
     const row = await env.DB.prepare(
-      `SELECT id, order_code, customer_name, phone, address, delivery_zone, items,
-              subtotal, delivery_charge, total_amount, advance_paid,
-              payment_method, transaction_id, status, status_history, user_uid, created_at
+      `SELECT *
        FROM orders
        WHERE UPPER(order_code) = ? AND phone = ?
        LIMIT 1`

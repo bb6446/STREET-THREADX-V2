@@ -1,25 +1,31 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 1. Global Default-Deny Catch-All
+    // =========================================================================
+    // 1. GLOBAL DEFAULT-DENY CATCH-ALL
+    // =========================================================================
     match /{document=**} {
       allow read, write: if false;
     }
 
     // =========================================================================
-    // REUSABLE AUTH & VALIDATION HELPERS
+    // 2. REUSABLE AUTH, IDENTITY & PATH PRIMITIVES
     // =========================================================================
 
     function isSignedIn() {
       return request.auth != null;
     }
 
-    // Fast admin check (ZERO get()/exists() reads — safe for `allow list` rules)
-    // IMPORTANT: Replace '<ADMIN_UID>' below with your exact Firebase Auth UID
-    // (copy it from Firebase Console -> Authentication -> Users, or from /admin -> Settings).
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Fast Admin Check (ZERO get()/exists() reads — safe for `allow list` rules)
+    // NOTE: `<YOUR_ADMIN_UID_HERE>` is automatically injected from `VITE_ADMIN_UID`
+    // by `npm run deploy:rules` (`scripts/deploy-rules.mjs`) before deployment.
     function isAdminFast() {
       return isSignedIn() && (
-        request.auth.uid == '<ADMIN_UID>' ||
+        request.auth.uid == "<YOUR_ADMIN_UID_HERE>" ||
         (
           request.auth.token.email_verified == true &&
           request.auth.token.email in [
@@ -31,7 +37,7 @@ service cloud.firestore {
       );
     }
 
-    // Full admin check for single-document reads & writes
+    // Full Admin Check for single-document reads and mutations
     function isAdmin() {
       return isAdminFast() || (
         isSignedIn() &&
@@ -40,7 +46,14 @@ service cloud.firestore {
     }
 
     function isValidId(id) {
-      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBoundedQuery(maxLimit) {
+      return request.query.limit != null && request.query.limit <= maxLimit;
     }
 
     function incoming() {
@@ -52,7 +65,7 @@ service cloud.firestore {
     }
 
     // =========================================================================
-    // ENTITY VALIDATION BLUEPRINTS
+    // 3. ENTITY VALIDATION BLUEPRINTS (ANTI-UPDATE-GAP)
     // =========================================================================
 
     function isValidProduct(data) {
@@ -77,10 +90,38 @@ service cloud.firestore {
         (!incoming().keys().hasAny(['updatedAt']) || (incoming().updatedAt is string && incoming().updatedAt.size() <= 64));
     }
 
-    function isValidNewOrder(data, orderId) {
+    function isValidCategory(data) {
+      return data.keys().hasAll(['name', 'slug']) &&
+        data.keys().hasOnly(['id', 'name', 'slug', 'description', 'image', 'sortOrder', 'isActive', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 80 &&
+        (!data.keys().hasAny(['id']) || (data.id is string && data.id.size() >= 1 && data.id.size() <= 128)) &&
+        (!data.keys().hasAny(['description']) || (data.description is string && data.description.size() <= 500)) &&
+        (!data.keys().hasAny(['image']) || (data.image is string && data.image.size() <= 1000)) &&
+        (!data.keys().hasAny(['sortOrder']) || (data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000)) &&
+        (!data.keys().hasAny(['isActive']) || data.isActive is bool) &&
+        (!data.keys().hasAny(['updatedAt']) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
+    function isValidNewOrderModern(data, orderDocId) {
+      return data.keys().hasAll(['orderId', 'customerName', 'phone', 'address', 'items', 'totalAmount', 'status']) &&
+        !data.keys().hasAny(['internalNotes', 'internalNotesUpdatedAt', 'internalNotesUpdatedBy']) &&
+        data.orderId is string && data.orderId == orderDocId && data.orderId.size() >= 3 && data.orderId.size() <= 64 &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120 &&
+        data.phone is string && data.phone.size() >= 10 && data.phone.size() <= 32 &&
+        data.address is string && data.address.size() >= 4 && data.address.size() <= 600 &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 50 &&
+        data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 5000000 &&
+        data.status == 'Pending' &&
+        (!data.keys().hasAny(['couponCode']) || (data.couponCode is string && data.couponCode.size() <= 32)) &&
+        (!data.keys().hasAny(['transactionId']) || (data.transactionId is string && data.transactionId.size() <= 100)) &&
+        (!data.keys().hasAny(['userId']) || (isSignedIn() && data.userId == request.auth.uid));
+    }
+
+    function isValidNewOrderLegacy(data, orderDocId) {
       return data.keys().hasAll(['id', 'customerName', 'status', 'total', 'shippingAddress', 'orderItems']) &&
         !data.keys().hasAny(['internalNotes', 'internalNotesUpdatedAt', 'internalNotesUpdatedBy']) &&
-        data.id == orderId &&
+        data.id is string && data.id == orderDocId && data.id.size() >= 3 && data.id.size() <= 64 &&
         data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
         data.status == 'PENDING' &&
         data.total is number && data.total >= 0 && data.total <= 5000000 &&
@@ -91,8 +132,15 @@ service cloud.firestore {
         (!data.keys().hasAny(['transactionId']) || (data.transactionId is string && data.transactionId.size() <= 100));
     }
 
+    function isValidNewOrder(data, orderDocId) {
+      return isValidNewOrderModern(data, orderDocId) || isValidNewOrderLegacy(data, orderDocId);
+    }
+
     function isValidOrderUpdate(data) {
-      return (!data.keys().hasAny(['status']) || data.status in ['PENDING', 'PAYMENT_VERIFIED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED']) &&
+      return (!data.keys().hasAny(['status']) || data.status in [
+          'Pending', 'Payment Verified', 'Processing', 'Shipped', 'Delivered', 'Cancelled',
+          'PENDING', 'PAYMENT_VERIFIED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'
+        ]) &&
         (!data.keys().hasAny(['internalNotes']) || (data.internalNotes is string && data.internalNotes.size() <= 2000)) &&
         (!data.keys().hasAny(['internalNotesUpdatedBy']) || (data.internalNotesUpdatedBy is string && data.internalNotesUpdatedBy.size() <= 100));
     }
@@ -105,6 +153,73 @@ service cloud.firestore {
         data.deliveryChargeOutsideDhaka is number && data.deliveryChargeOutsideDhaka >= 0 && data.deliveryChargeOutsideDhaka <= 5000 &&
         (!data.keys().hasAny(['freeDeliveryThreshold']) || (data.freeDeliveryThreshold is number && data.freeDeliveryThreshold >= 0 && data.freeDeliveryThreshold <= 100000)) &&
         (!data.keys().hasAny(['facebookPixelId']) || (data.facebookPixelId is string && data.facebookPixelId.size() <= 20 && data.facebookPixelId.matches('^([0-9]{5,20})?$')));
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasOnly([
+          'uid', 'displayName', 'name', 'email', 'phone', 'address', 'photoURL', 'createdAt', 'updatedAt'
+        ]) &&
+        !data.keys().hasAny(['role', 'isAdmin', 'permissions']) &&
+        (!data.keys().hasAny(['uid']) || (data.uid is string && data.uid == userId)) &&
+        (!data.keys().hasAny(['displayName']) || (data.displayName is string && data.displayName.size() <= 120)) &&
+        (!data.keys().hasAny(['name']) || (data.name is string && data.name.size() <= 120)) &&
+        (!data.keys().hasAny(['email']) || (data.email is string && data.email.size() <= 200)) &&
+        (!data.keys().hasAny(['phone']) || (data.phone is string && data.phone.size() <= 32)) &&
+        (!data.keys().hasAny(['address']) || (data.address is string && data.address.size() <= 600)) &&
+        (!data.keys().hasAny(['photoURL']) || (data.photoURL is string && data.photoURL.size() <= 1000)) &&
+        (!data.keys().hasAny(['createdAt']) || (data.createdAt is string && data.createdAt.size() <= 64)) &&
+        (!data.keys().hasAny(['updatedAt']) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
+    function isValidCoupon(data) {
+      return data.keys().hasAll(['code', 'discountType', 'discountValue', 'isActive']) &&
+        data.keys().hasOnly([
+          'id', 'code', 'discountType', 'discountValue', 'minOrderAmount',
+          'usageLimit', 'usageCount', 'expiryDate', 'isActive', 'createdAt', 'updatedAt'
+        ]) &&
+        data.code is string && data.code.size() >= 2 && data.code.size() <= 32 &&
+        data.discountType in ['percentage', 'fixed', 'PERCENTAGE', 'FIXED'] &&
+        data.discountValue is number && data.discountValue > 0 && data.discountValue <= 100000 &&
+        data.isActive is bool &&
+        (!data.keys().hasAny(['minOrderAmount']) || (data.minOrderAmount is number && data.minOrderAmount >= 0 && data.minOrderAmount <= 1000000)) &&
+        (!data.keys().hasAny(['usageLimit']) || data.usageLimit == null || (data.usageLimit is number && data.usageLimit >= 1 && data.usageLimit <= 1000000)) &&
+        (!data.keys().hasAny(['usageCount']) || (data.usageCount is number && data.usageCount >= 0)) &&
+        (!data.keys().hasAny(['expiryDate']) || data.expiryDate == null || (data.expiryDate is string && data.expiryDate.size() <= 64));
+    }
+
+    function isValidPublicReviewCreate(data) {
+      return data.keys().hasAll(['productId', 'rating', 'comment', 'isApproved']) &&
+        data.keys().hasOnly([
+          'id', 'productId', 'customerName', 'author', 'rating', 'comment',
+          'isApproved', 'status', 'verifiedPurchase', 'createdAt'
+        ]) &&
+        !data.keys().hasAny(['adminReply']) &&
+        data.productId is string && data.productId.size() >= 1 && data.productId.size() <= 128 &&
+        data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+        data.comment is string && data.comment.size() >= 1 && data.comment.size() <= 2000 &&
+        data.isApproved == false &&
+        (!data.keys().hasAny(['status']) || data.status == 'PENDING') &&
+        (!data.keys().hasAny(['customerName']) || (data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120)) &&
+        (!data.keys().hasAny(['author']) || (data.author is string && data.author.size() >= 1 && data.author.size() <= 120)) &&
+        (!data.keys().hasAny(['createdAt']) || (data.createdAt is string && data.createdAt.size() <= 64));
+    }
+
+    function isValidReviewUpdate(data) {
+      return (!data.keys().hasAny(['isApproved']) || data.isApproved is bool) &&
+        (!data.keys().hasAny(['status']) || data.status in ['PENDING', 'APPROVED', 'REJECTED']) &&
+        (!data.keys().hasAny(['adminReply']) || (data.adminReply is string && data.adminReply.size() <= 1000));
+    }
+
+    function isValidIncompleteOrder(data) {
+      return data.keys().hasAll(['phone', 'cartItems', 'totalAmount']) &&
+        data.keys().hasOnly(['id', 'customerName', 'phone', 'address', 'cartItems', 'totalAmount', 'updatedAt']) &&
+        data.phone is string && data.phone.size() >= 10 && data.phone.size() <= 32 &&
+        data.cartItems is list && data.cartItems.size() >= 1 && data.cartItems.size() <= 50 &&
+        data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 5000000 &&
+        (!data.keys().hasAny(['id']) || (data.id is string && data.id.size() <= 128)) &&
+        (!data.keys().hasAny(['customerName']) || (data.customerName is string && data.customerName.size() <= 120)) &&
+        (!data.keys().hasAny(['address']) || (data.address is string && data.address.size() <= 600)) &&
+        (!data.keys().hasAny(['updatedAt']) || (data.updatedAt is string && data.updatedAt.size() <= 64));
     }
 
     function isValidCustomerCheckoutUpsert(data) {
@@ -124,8 +239,19 @@ service cloud.firestore {
         (!data.keys().hasAny(['uid']) || (data.uid is string && data.uid.size() <= 128));
     }
 
+    function isValidNewsletterSubscription(data) {
+      return data.keys().hasAll(['email', 'subscribedAt', 'status']) &&
+        data.keys().hasOnly(['email', 'subscribedAt', 'status', 'source', 'welcomeCode', 'updatedAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.subscribedAt is string && data.subscribedAt.size() > 0 && data.subscribedAt.size() <= 64 &&
+        data.status in ['active', 'unsubscribed'] &&
+        (!data.keys().hasAny(['source']) || data.source in ['homepage_popup', 'footer']) &&
+        (!data.keys().hasAny(['welcomeCode']) || (data.welcomeCode is string && data.welcomeCode.size() <= 32)) &&
+        (!data.keys().hasAny(['updatedAt']) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
     // =========================================================================
-    // COLLECTIONS
+    // 4. PROTECTED COLLECTIONS
     // =========================================================================
 
     // Startup connection probe
@@ -133,10 +259,10 @@ service cloud.firestore {
       allow get: if true;
     }
 
-    // --- Products Collection (Public read, Admin CRUD, strict guest stock-only deduction) ---
+    // --- Products Collection (Public read <= 30/query, Admin CRUD, strict stock-only deduction) ---
     match /products/{productId} {
       allow get: if isValidId(productId);
-      allow list: if true;
+      allow list: if isAdminFast() || isBoundedQuery(30);
       allow create: if isValidId(productId) && isAdmin() && isValidProduct(incoming());
       allow update: if isValidId(productId) && (
         (isAdmin() && isValidProduct(incoming())) ||
@@ -145,13 +271,28 @@ service cloud.firestore {
       allow delete: if isValidId(productId) && isAdmin();
     }
 
-    // --- Orders Collection (Admin full control; guest create + exact-ID tracking; owner list) ---
+    // --- Categories Collection (Public read <= 30/query, Admin-only writes) ---
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if isAdminFast() || isBoundedQuery(30);
+      allow create, update: if isValidId(categoryId) && isAdmin() && isValidCategory(incoming());
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    // --- Orders Collection (Validated public create, single-doc tracking get, Admin full control) ---
     match /orders/{orderId} {
-      allow get: if isValidId(orderId);
+      allow get: if isValidId(orderId) && (
+        isAdmin() ||
+        (resource != null && isSignedIn() && 'userId' in existing() && existing().userId == request.auth.uid) ||
+        (resource != null && isSignedIn() && request.auth.token.email_verified == true && 'customerEmail' in existing() && existing().customerEmail == request.auth.token.email) ||
+        (resource != null && 'orderId' in existing() && existing().orderId == orderId && 'phone' in existing() && existing().phone is string && existing().phone.size() >= 10) ||
+        (resource != null && 'id' in existing() && existing().id == orderId)
+      );
       allow list: if isAdminFast() || (
-        isSignedIn() &&
-        request.auth.token.email_verified == true &&
-        resource.data.customerEmail == request.auth.token.email
+        isSignedIn() && (
+          ('userId' in resource.data && resource.data.userId == request.auth.uid) ||
+          (request.auth.token.email_verified == true && 'customerEmail' in resource.data && resource.data.customerEmail == request.auth.token.email)
+        )
       );
       allow create: if isValidId(orderId) && (
         isAdmin() || isValidNewOrder(incoming(), orderId)
@@ -170,6 +311,63 @@ service cloud.firestore {
       allow delete: if isValidId(settingId) && isAdmin();
     }
 
+    // --- Users Collection (Strict owner-only read/write, Admin read all, zero role escalation) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdminFast();
+      allow create: if isValidId(userId) && (
+        isAdmin() ||
+        (isOwner(userId) && isValidUserProfile(incoming(), userId))
+      );
+      allow update: if isValidId(userId) && (
+        isAdmin() ||
+        (
+          isOwner(userId) &&
+          isValidUserProfile(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'name', 'phone', 'address', 'photoURL', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // --- Coupons Collection (Public exact-code get for validation; Admin-only list & CRUD) ---
+    match /coupons/{couponId} {
+      allow get: if isValidId(couponId);
+      allow list: if isAdminFast();
+      allow create, update: if isValidId(couponId) && isAdmin() && isValidCoupon(incoming());
+      allow delete: if isValidId(couponId) && isAdmin();
+    }
+
+    // --- Reviews Collection (Public approved-only reads, pending-only create, Admin moderation) ---
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (
+        isAdmin() ||
+        (resource != null && 'isApproved' in existing() && existing().isApproved == true) ||
+        (resource != null && 'status' in existing() && existing().status == 'APPROVED')
+      );
+      allow list: if isAdminFast() || (
+        isBoundedQuery(30) && (
+          ('isApproved' in resource.data && resource.data.isApproved == true) ||
+          ('status' in resource.data && resource.data.status == 'APPROVED')
+        )
+      );
+      allow create: if isValidId(reviewId) && (
+        isAdmin() || isValidPublicReviewCreate(incoming())
+      );
+      allow update: if isValidId(reviewId) && isAdmin() && isValidReviewUpdate(incoming());
+      allow delete: if isValidId(reviewId) && isAdmin();
+    }
+
+    // --- Incomplete Orders / Abandoned Checkouts (Public create/update; Admin-only read/delete) ---
+    match /incomplete_orders/{leadId} {
+      allow get: if isValidId(leadId) && isAdmin();
+      allow list: if isAdminFast();
+      allow create, update: if isValidId(leadId) && (
+        isAdmin() || isValidIncompleteOrder(incoming())
+      );
+      allow delete: if isValidId(leadId) && isAdmin();
+    }
+
     // --- App Config & Secrets (`config/app_settings` public get; `config/app_secrets` admin-only) ---
     match /config/{configId} {
       allow get: if isValidId(configId) && (configId == 'app_settings' || isAdmin());
@@ -181,7 +379,7 @@ service cloud.firestore {
     match /customers/{customerId} {
       allow get: if isValidId(customerId) && (
         isAdmin() ||
-        (isSignedIn() && request.auth.token.email_verified == true && existing().email == request.auth.token.email)
+        (resource != null && isSignedIn() && request.auth.token.email_verified == true && 'email' in existing() && existing().email == request.auth.token.email)
       );
       allow list: if isAdminFast();
       allow create, update: if isValidId(customerId) && (
@@ -205,21 +403,12 @@ service cloud.firestore {
       allow delete: if isValidId(adminId) && isAdmin();
     }
 
-    // --- Reviews Collection (Public read, bounded review create, Admin moderation) ---
-    match /reviews/{reviewId} {
-      allow get: if isValidId(reviewId);
-      allow list: if true;
-      allow create: if isValidId(reviewId) &&
-        incoming().keys().hasAll(['productId', 'rating', 'comment', 'author']) &&
-        incoming().rating is number && incoming().rating >= 1 && incoming().rating <= 5 &&
-        incoming().comment is string && incoming().comment.size() >= 1 && incoming().comment.size() <= 2000 &&
-        incoming().author is string && incoming().author.size() >= 1 && incoming().author.size() <= 120;
-      allow update, delete: if isValidId(reviewId) && isAdmin();
-    }
-
     // --- Chat Sessions ---
     match /chatSessions/{sessionId} {
-      allow get: if isValidId(sessionId);
+      allow get: if isValidId(sessionId) && (
+        isAdmin() ||
+        (resource != null && isSignedIn() && request.auth.token.email_verified == true && 'customerEmail' in existing() && existing().customerEmail == request.auth.token.email)
+      );
       allow list: if isAdminFast();
       allow create, update: if isValidId(sessionId) &&
         incoming().keys().hasAll(['customerName', 'status']) &&
@@ -228,29 +417,19 @@ service cloud.firestore {
       allow delete: if isValidId(sessionId) && isAdmin();
 
       match /messages/{messageId} {
-        allow get, list: if isValidId(sessionId);
-        allow create: if isValidId(messageId) &&
+        allow get: if isValidId(sessionId) && isValidId(messageId) && isAdmin();
+        allow list: if isAdminFast();
+        allow create: if isValidId(sessionId) && isValidId(messageId) &&
           incoming().keys().hasAll(['senderId', 'text', 'timestamp', 'isAdmin']) &&
           incoming().text is string && incoming().text.size() <= 3000 &&
           (incoming().isAdmin == false || isAdmin());
-        allow update, delete: if isValidId(messageId) && isAdmin();
+        allow update, delete: if isValidId(sessionId) && isValidId(messageId) && isAdmin();
       }
     }
 
     // --- Newsletters Collection ---
-    function isValidNewsletterSubscription(data) {
-      return data.keys().hasAll(['email', 'subscribedAt', 'status']) &&
-        data.keys().hasOnly(['email', 'subscribedAt', 'status', 'source', 'welcomeCode', 'updatedAt']) &&
-        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
-        data.subscribedAt is string && data.subscribedAt.size() > 0 && data.subscribedAt.size() <= 64 &&
-        data.status in ['active', 'unsubscribed'] &&
-        (!data.keys().hasAny(['source']) || data.source in ['homepage_popup', 'footer']) &&
-        (!data.keys().hasAny(['welcomeCode']) || (data.welcomeCode is string && data.welcomeCode.size() <= 32)) &&
-        (!data.keys().hasAny(['updatedAt']) || (data.updatedAt is string && data.updatedAt.size() <= 64));
-    }
-
     match /newsletters/{subscriptionId} {
-      allow get: if isValidId(subscriptionId);
+      allow get: if isValidId(subscriptionId) && isAdmin();
       allow list: if isAdminFast();
       allow create, update: if isValidId(subscriptionId) && isValidNewsletterSubscription(incoming());
       allow delete: if isValidId(subscriptionId) && isAdmin();
@@ -259,7 +438,7 @@ service cloud.firestore {
     // --- Custom Forms & Submissions ---
     match /custom_forms/{formId} {
       allow get: if isValidId(formId);
-      allow list: if true;
+      allow list: if isAdminFast() || isBoundedQuery(30);
       allow write: if isValidId(formId) && isAdmin();
     }
 
@@ -274,11 +453,12 @@ service cloud.firestore {
     match /PriceAlerts/{alertId} {
       allow get: if isValidId(alertId) && (
         isAdmin() ||
-        (isSignedIn() && request.auth.token.email_verified == true && existing().userEmail == request.auth.token.email)
+        (resource != null && isSignedIn() && request.auth.token.email_verified == true && 'userEmail' in existing() && existing().userEmail == request.auth.token.email)
       );
       allow list: if isAdminFast() || (
         isSignedIn() &&
         request.auth.token.email_verified == true &&
+        'userEmail' in resource.data &&
         resource.data.userEmail == request.auth.token.email
       );
       allow create, update: if isValidId(alertId) &&
@@ -289,7 +469,7 @@ service cloud.firestore {
         incoming().status in ['ACTIVE', 'TRIGGERED', 'CANCELLED'];
       allow delete: if isValidId(alertId) && (
         isAdmin() ||
-        (isSignedIn() && request.auth.token.email_verified == true && existing().userEmail == request.auth.token.email)
+        (resource != null && isSignedIn() && request.auth.token.email_verified == true && 'userEmail' in existing() && existing().userEmail == request.auth.token.email)
       );
     }
 
@@ -297,11 +477,12 @@ service cloud.firestore {
     match /RestockAlerts/{alertId} {
       allow get: if isValidId(alertId) && (
         isAdmin() ||
-        (isSignedIn() && request.auth.token.email_verified == true && existing().userEmail == request.auth.token.email)
+        (resource != null && isSignedIn() && request.auth.token.email_verified == true && 'userEmail' in existing() && existing().userEmail == request.auth.token.email)
       );
       allow list: if isAdminFast() || (
         isSignedIn() &&
         request.auth.token.email_verified == true &&
+        'userEmail' in resource.data &&
         resource.data.userEmail == request.auth.token.email
       );
       allow create, update: if isValidId(alertId) &&
@@ -314,7 +495,7 @@ service cloud.firestore {
         incoming().createdAt is string && incoming().createdAt.size() <= 64;
       allow delete: if isValidId(alertId) && (
         isAdmin() ||
-        (isSignedIn() && request.auth.token.email_verified == true && existing().userEmail == request.auth.token.email)
+        (resource != null && isSignedIn() && request.auth.token.email_verified == true && 'userEmail' in existing() && existing().userEmail == request.auth.token.email)
       );
     }
   }

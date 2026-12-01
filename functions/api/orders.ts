@@ -46,7 +46,7 @@ function generateCandidateOrderCode(): string {
   return `STX-${num}`;
 }
 
-async function allocateUniqueOrderCode(db: Parameters<PagesFunction>[0]['env']['DB']): Promise<string> {
+async function allocateUniqueOrderCode(db: NonNullable<Parameters<PagesFunction>[0]['env']['DB']>): Promise<string> {
   for (let attempt = 0; attempt < 10; attempt++) {
     const candidate = generateCandidateOrderCode();
     const existing = await db
@@ -60,6 +60,9 @@ async function allocateUniqueOrderCode(db: Parameters<PagesFunction>[0]['env']['
 }
 
 export const onRequestPost: PagesFunction = async ({ request, env }) => {
+  if (!env?.DB) {
+    return errorResponse('D1 database binding (DB) is not configured yet.', 503);
+  }
   try {
     let body: IncomingOrderPayload;
     try {

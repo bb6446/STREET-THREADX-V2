@@ -215,6 +215,85 @@
         "updatedBy": { "type": "string", "maxLength": 200 }
       },
       "required": ["announcementEnabled", "announcementText", "deliveryChargeInsideDhaka", "deliveryChargeOutsideDhaka"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Storefront product category definition",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 500 },
+        "image": { "type": "string", "maxLength": 1000 },
+        "sortOrder": { "type": "number" },
+        "isActive": { "type": "boolean" }
+      },
+      "required": ["name", "slug"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private customer profile owned exclusively by the authenticated user",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "name": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "address": { "type": "string", "maxLength": 600 },
+        "photoURL": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["uid"]
+    },
+    "Coupon": {
+      "title": "Coupon",
+      "description": "Promo code record validated by exact code lookup and managed by Admin",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "discountType": { "type": "string", "enum": ["percentage", "fixed", "PERCENTAGE", "FIXED"] },
+        "discountValue": { "type": "number" },
+        "minOrderAmount": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "usageLimit": { "type": "number" },
+        "usageCount": { "type": "number" },
+        "expiryDate": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["code", "discountType", "discountValue", "isActive"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Customer product review requiring Admin approval before public display",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "author": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "isApproved": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "adminReply": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["productId", "rating", "comment", "isApproved"]
+    },
+    "IncompleteOrder": {
+      "title": "IncompleteOrder",
+      "description": "Abandoned checkout lead captured for admin recovery",
+      "type": "object",
+      "properties": {
+        "customerName": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 10, "maxLength": 32 },
+        "address": { "type": "string", "maxLength": 600 },
+        "cartItems": { "type": "array" },
+        "totalAmount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["phone", "cartItems", "totalAmount"]
     }
   },
   "firestore": {
@@ -226,13 +305,29 @@
       "schema": "Product",
       "description": "Collection of products available in the store"
     },
+    "categories/{categoryId}": {
+      "schema": "Category",
+      "description": "Publicly readable, admin-managed storefront product categories"
+    },
     "orders/{orderId}": {
       "schema": "Order",
       "description": "Customer orders"
     },
+    "users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Private customer profiles strictly scoped to owner UID or Admin"
+    },
+    "coupons/{couponId}": {
+      "schema": "Coupon",
+      "description": "Promo codes validated via exact document lookup and managed by Admin"
+    },
     "reviews/{reviewId}": {
       "schema": "Review",
-      "description": "Product reviews"
+      "description": "Product reviews (moderated via isApproved flag)"
+    },
+    "incomplete_orders/{leadId}": {
+      "schema": "IncompleteOrder",
+      "description": "Abandoned checkout leads (public create/update, Admin-only read/delete)"
     },
     "expenses/{expenseId}": {
       "schema": "Expense",

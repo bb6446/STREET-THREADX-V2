@@ -28,6 +28,7 @@ const STATUS_ALIASES: Record<string, (typeof ALLOWED_ORDER_STATUSES)[number]> = 
 export const onRequestPatch: PagesFunction<{ id: string }> = async ({ request, env, params }) => {
   const authCheck = await verifyAdminRequest(request, env);
   if (!authCheck.ok) return authCheck.response;
+  if (!env?.DB) return errorResponse('D1 database binding (DB) is not configured yet.', 503);
 
   const orderIdOrCode = sanitizeText(params.id, 128);
   if (!orderIdOrCode || !/^[a-zA-Z0-9_-]+$/.test(orderIdOrCode)) {

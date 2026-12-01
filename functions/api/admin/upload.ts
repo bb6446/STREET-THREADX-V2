@@ -68,8 +68,8 @@ export const onRequestPost: PagesFunction = async ({ request, env }) => {
   if (!authCheck.ok) return authCheck.response;
 
   try {
-    if (!env.IMAGES_BUCKET) {
-      return errorResponse('Cloudflare R2 binding IMAGES_BUCKET is not configured.', 500);
+    if (!env?.IMAGES_BUCKET) {
+      return errorResponse('Cloudflare R2 binding (IMAGES_BUCKET) is not configured yet.', 503);
     }
 
     const r2PublicBase = (env.R2_PUBLIC_URL || '').trim().replace(/\/+$/, '');

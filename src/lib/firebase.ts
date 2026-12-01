@@ -31,14 +31,67 @@ import firebaseAppletConfig from '../../firebase-applet-config.json';
  * so OAuth popups and redirects work across localhost, *.pages.dev, and custom domains once added
  * under Firebase Console -> Authentication -> Settings -> Authorized domains.
  */
+const viteEnv = (import.meta.env ?? {}) as Record<string, string | undefined>;
+
+const REQUIRED_FIREBASE_ENV_KEYS = [
+  'VITE_FIREBASE_API_KEY',
+  'VITE_FIREBASE_AUTH_DOMAIN',
+  'VITE_FIREBASE_PROJECT_ID',
+  'VITE_FIREBASE_STORAGE_BUCKET',
+  'VITE_FIREBASE_MESSAGING_SENDER_ID',
+  'VITE_FIREBASE_APP_ID',
+] as const;
+
+const missingFirebaseEnvKeys = REQUIRED_FIREBASE_ENV_KEYS.filter(
+  (key) => !(viteEnv[key] || '').trim()
+);
+const configuredAdminUid = (viteEnv.VITE_ADMIN_UID || '').trim();
+
+if (typeof window !== 'undefined') {
+  if (missingFirebaseEnvKeys.length > 0 && !firebaseAppletConfig?.apiKey) {
+    console.warn(
+      `[Street ThreadX][Firebase] Missing environment variable(s): ${missingFirebaseEnvKeys.join(
+        ', '
+      )}. Set them in .env (local) or Cloudflare Pages -> Settings -> Environment variables. Running in safe fallback mode.`
+    );
+  } else if (missingFirebaseEnvKeys.length > 0) {
+    console.warn(
+      `[Street ThreadX][Firebase] Using firebase-applet-config.json fallback because Vite env var(s) are unset: ${missingFirebaseEnvKeys.join(
+        ', '
+      )}.`
+    );
+  }
+
+  if (!configuredAdminUid) {
+    console.warn(
+      '[Street ThreadX][Auth] VITE_ADMIN_UID is not set. Set VITE_ADMIN_UID in .env (and Cloudflare Pages) to lock Admin Dashboard & Firestore Rules to your Firebase Auth UID.'
+    );
+  }
+}
+
 const firebaseConfig = {
-  ...firebaseAppletConfig,
-  ...(import.meta.env.VITE_FIREBASE_API_KEY ? { apiKey: import.meta.env.VITE_FIREBASE_API_KEY } : {}),
-  ...(import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ? { authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN } : {}),
-  ...(import.meta.env.VITE_FIREBASE_PROJECT_ID ? { projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID } : {}),
-  ...(import.meta.env.VITE_FIREBASE_STORAGE_BUCKET ? { storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET } : {}),
-  ...(import.meta.env.VITE_FIREBASE_APP_ID ? { appId: import.meta.env.VITE_FIREBASE_APP_ID } : {}),
+  apiKey: (viteEnv.VITE_FIREBASE_API_KEY || '').trim() || firebaseAppletConfig?.apiKey || 'demo-api-key',
+  authDomain: (viteEnv.VITE_FIREBASE_AUTH_DOMAIN || '').trim() || firebaseAppletConfig?.authDomain || 'localhost',
+  projectId: (viteEnv.VITE_FIREBASE_PROJECT_ID || '').trim() || firebaseAppletConfig?.projectId || 'street-threadx',
+  storageBucket:
+    (viteEnv.VITE_FIREBASE_STORAGE_BUCKET || '').trim() || firebaseAppletConfig?.storageBucket || '',
+  messagingSenderId:
+    (viteEnv.VITE_FIREBASE_MESSAGING_SENDER_ID || '').trim() ||
+    firebaseAppletConfig?.messagingSenderId ||
+    '',
+  appId:
+    (viteEnv.VITE_FIREBASE_APP_ID || '').trim() ||
+    firebaseAppletConfig?.appId ||
+    '1:000000000000:web:000000000000',
 };
+
+/**
+ * Verifies whether a signed-in Firebase user matches the configured `VITE_ADMIN_UID`.
+ */
+export function isAdminUser(user: User | null): boolean {
+  const adminUid = (viteEnv.VITE_ADMIN_UID || '').trim();
+  return user !== null && !user.isAnonymous && Boolean(adminUid) && user.uid === adminUid;
+}
 
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 

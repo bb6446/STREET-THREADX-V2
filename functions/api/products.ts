@@ -13,6 +13,9 @@ import {
 } from '../types';
 
 export const onRequestGet: PagesFunction = async ({ request, env }) => {
+  if (!env?.DB) {
+    return errorResponse('D1 database binding (DB) is not configured yet.', 503);
+  }
   try {
     const url = new URL(request.url);
     const pageRaw = Number.parseInt(url.searchParams.get('page') || '1', 10);

@@ -16,6 +16,7 @@ import { verifyAdminRequest } from '../../utils/auth';
 export const onRequestGet: PagesFunction = async ({ request, env }) => {
   const authCheck = await verifyAdminRequest(request, env);
   if (!authCheck.ok) return authCheck.response;
+  if (!env?.DB) return errorResponse('D1 database binding (DB) is not configured yet.', 503);
 
   try {
     const url = new URL(request.url);
@@ -55,9 +56,7 @@ export const onRequestGet: PagesFunction = async ({ request, env }) => {
     ).bind(...bindings);
 
     const listStmt = env.DB.prepare(
-      `SELECT id, order_code, customer_name, phone, address, delivery_zone, items,
-              subtotal, delivery_charge, total_amount, advance_paid,
-              payment_method, transaction_id, status, status_history, user_uid, created_at
+      `SELECT *
        FROM orders
        ${whereClause}
        ORDER BY created_at DESC

@@ -54,8 +54,8 @@ export interface R2Bucket {
 }
 
 export interface Env {
-  DB: D1Database;
-  IMAGES_BUCKET: R2Bucket;
+  DB?: D1Database;
+  IMAGES_BUCKET?: R2Bucket;
   ADMIN_UID?: string;
   ADMIN_EMAIL?: string;
   R2_PUBLIC_URL?: string;
