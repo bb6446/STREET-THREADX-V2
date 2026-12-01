@@ -1,51 +1,6 @@
-# Cloudflare Pages configuration for Street ThreadX
-# Configure D1 (`DB`), R2 (`IMAGES_BUCKET`), and Environment Variables in:
-# Cloudflare Dashboard -> Workers & Pages -> street-threadx -> Settings
+name = "street-threadx-v2"
+compatibility_date = "2024-11-01"
 
-name = "street-threadx"
-compatibility_date = "2025-02-01"
-pages_build_output_dir = "dist"
-
-# ---------------------------------------------------------------------------
-# Cloudflare D1 Database Binding (uncomment ONLY after replacing database_id
-# with your real UUID from `wrangler d1 create streetthreadx-db`, or bind `DB`
-# directly in Cloudflare Pages Dashboard -> Settings -> Bindings)
-# ---------------------------------------------------------------------------
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "streetthreadx-db"
-# database_id = "<YOUR_REAL_D1_DATABASE_UUID>"
-
-# ---------------------------------------------------------------------------
-# Cloudflare R2 Bucket Binding (uncomment ONLY after creating the bucket
-# `wrangler r2 bucket create streetthreadx-images`, or bind `IMAGES_BUCKET`
-# directly in Cloudflare Pages Dashboard -> Settings -> Bindings)
-# ---------------------------------------------------------------------------
-# [[r2_buckets]]
-# binding = "IMAGES_BUCKET"
-# bucket_name = "streetthreadx-images"
-
-# ---------------------------------------------------------------------------
-# Environment Variables
-# IMPORTANT: Do NOT commit empty `[vars]` here, as Wrangler overwrites
-# production values configured in Cloudflare Pages Dashboard.
-# Set these in Cloudflare Pages Dashboard -> Settings -> Environment variables:
-#   VITE_FIREBASE_API_KEY
-#   VITE_FIREBASE_AUTH_DOMAIN
-#   VITE_FIREBASE_PROJECT_ID
-#   VITE_FIREBASE_STORAGE_BUCKET
-#   VITE_FIREBASE_APP_ID
-#   VITE_ADMIN_UID
-#   VITE_ADMIN_EMAIL
-#   ADMIN_UID
-#   ADMIN_EMAIL
-#   R2_PUBLIC_URL
-# ---------------------------------------------------------------------------
-
-# ---------------------------------------------------------------------------
-# Cloudflare Workers Static Assets Mode (ONLY if migrating from Pages to
-# Workers: remove `pages_build_output_dir` above and uncomment `[assets]` below)
-# ---------------------------------------------------------------------------
-# [assets]
-# directory = "./dist"
-# not_found_handling = "single-page-application"
+[assets]
+directory = "./dist"
+not_found_handling = "single-page-application"
