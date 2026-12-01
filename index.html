@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>STREET THREADX. | Minimalist Streetwear &amp; Apparel</title>
+    <meta name="description" content="STREET THREADX. modern minimalist apparel storefront featuring heavyweight essentials, interactive tracking, AI styling, and seamless MFS checkout.">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="STREET THREADX. | Minimalist Streetwear &amp; Apparel">
+    <meta property="og:description" content="STREET THREADX. modern minimalist apparel storefront featuring heavyweight essentials, interactive tracking, AI styling, and seamless MFS checkout.">
+    <meta property="og:site_name" content="STREET THREADX.">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="STREET THREADX. | Minimalist Streetwear &amp; Apparel">
+    <meta name="twitter:description" content="STREET THREADX. modern minimalist apparel storefront featuring heavyweight essentials, interactive tracking, AI styling, and seamless MFS checkout.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="manifest" href="/manifest.json">
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('street_threadx_theme');
+          if (saved === 'dark') {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {}
+        // Prevent uncaught errors injected by third-party browser extensions from disrupting the page
+        window.addEventListener(
+          'error',
+          function (event) {
+            var src = (event && event.filename) || '';
+            var stack = (event && event.error && event.error.stack) || '';
+            if (
+              src.indexOf('chrome-extension://') === 0 ||
+              src.indexOf('moz-extension://') === 0 ||
+              stack.indexOf('chrome-extension://') !== -1 ||
+              stack.indexOf('moz-extension://') !== -1
+            ) {
+              event.preventDefault();
+              event.stopImmediatePropagation();
+            }
+          },
+          true
+        );
+      })();
+    </script>
+</head>
+<body>
+    <div id="root"></div>
+<script type="module" src="/index.tsx"></script>
+</body>
+</html>

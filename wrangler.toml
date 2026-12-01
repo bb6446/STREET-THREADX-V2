@@ -1,0 +1,23 @@
+name = "street-threadx"
+compatibility_date = "2025-02-01"
+pages_build_output_dir = "dist"
+
+# Cloudflare D1 Serverless SQL Database (5M free daily reads)
+[[d1_databases]]
+binding = "DB"
+database_name = "streetthreadx-db"
+database_id = "YOUR_D1_DATABASE_ID"
+
+# Cloudflare R2 Object Storage for WebP product images (10GB free, zero egress)
+[[r2_buckets]]
+binding = "IMAGES_BUCKET"
+bucket_name = "streetthreadx-images"
+
+# Non-secret environment configuration (set production values in Cloudflare Pages Dashboard -> Settings -> Environment variables)
+[vars]
+VITE_FIREBASE_API_KEY = ""
+VITE_FIREBASE_AUTH_DOMAIN = ""
+VITE_FIREBASE_PROJECT_ID = ""
+ADMIN_UID = ""
+ADMIN_EMAIL = ""
+R2_PUBLIC_URL = "https://pub-YOUR_R2_HASH.r2.dev"

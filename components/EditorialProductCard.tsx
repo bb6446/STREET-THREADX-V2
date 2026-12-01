@@ -1,0 +1,326 @@
+import React, { useState } from 'react';
+import ReactGA from 'react-ga4';
+import { ArrowRightLeft, Bell, Eye, Heart, ShoppingBag, Star } from 'lucide-react';
+import { Product } from '../types';
+import { LazyImage } from './LazyImage';
+import { getSizeStock } from '../services/restockAlertService';
+
+interface EditorialProductCardProps {
+  product: Product;
+  compareList: Product[];
+  wishlist: Product[];
+  toggleCompare: (p: Product) => void;
+  toggleWishlist: (p: Product) => void;
+  setQuickViewProduct: (p: Product | null) => void;
+  setSelectedSize: (s: string) => void;
+  addToCart: (p: Product, size: string, color?: string, qty?: number, bypass?: boolean, direct?: boolean) => void;
+  getProductRatingDetails: (id: string) => { average: number; count: number; hasRealReviews: boolean };
+  onRequestRestockAlert?: (p: Product, size?: string, color?: string) => void;
+  fallbackImage?: string;
+}
+
+const resolveSwatchColor = (colorName: string): string => {
+  const name = colorName.toLowerCase();
+  if (name.includes('black') || name.includes('onyx')) return '#111111';
+  if (name.includes('white') || name.includes('ivory') || name.includes('cream')) return '#f6f5f2';
+  if (name.includes('blush') || name.includes('pink') || name.includes('rose') || name.includes('mauve')) return '#d7a9a5';
+  if (name.includes('grey') || name.includes('gray') || name.includes('stealth')) return '#71717a';
+  if (name.includes('red') || name.includes('crimson')) return '#dc2626';
+  if (name.includes('blue') || name.includes('navy')) return '#1d4ed8';
+  if (name.includes('green') || name.includes('olive') || name.includes('forest')) return '#15803d';
+  if (name.includes('yellow') || name.includes('amber')) return '#eab308';
+  return '#52525b';
+};
+
+export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
+  product,
+  compareList,
+  wishlist,
+  toggleCompare,
+  toggleWishlist,
+  setQuickViewProduct,
+  setSelectedSize,
+  addToCart,
+  getProductRatingDetails,
+  onRequestRestockAlert,
+  fallbackImage = '/src/assets/images/hero_blush_model_1795415099897.jpg'
+}) => {
+  const availableColors = product.colors && product.colors.length > 0 ? product.colors : ['Black'];
+  const availableSizes = product.sizes && product.sizes.length > 0 ? product.sizes : ['S', 'M', 'L', 'XL'];
+
+  const [activeColor, setActiveColor] = useState<string>(availableColors[0]);
+  const [activeSize, setActiveSize] = useState<string>(availableSizes[0]);
+  const [imageIndex, setImageIndex] = useState<number>(0);
+
+  const isWishlisted = wishlist.some((p) => p.id === product.id);
+  const isCompared = compareList.some((p) => p.id === product.id);
+  const ratingDetails = getProductRatingDetails(product.id);
+
+  const discountPercent =
+    product.originalPrice && product.originalPrice > product.price
+      ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
+      : 0;
+
+  const selectedVariantStock = getSizeStock(product, activeSize, activeColor);
+  const isSoldOut = product.stock <= 0 || selectedVariantStock <= 0;
+
+  const openQuickView = () => {
+    setSelectedSize(activeSize);
+    setQuickViewProduct(product);
+    try {
+      ReactGA.event({
+        category: 'Ecommerce',
+        action: 'view_item',
+        label: product.name,
+        value: product.price
+      });
+    } catch {
+      // Ignore analytics error in headless mode
+    }
+  };
+
+  const handleDirectAdd = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (isSoldOut) {
+      onRequestRestockAlert?.(product, activeSize, activeColor);
+      return;
+    }
+    addToCart(product, activeSize, activeColor, 1, false, true);
+  };
+
+  return (
+    <article className="group flex flex-col bg-white dark:bg-zinc-950 transition-transform duration-200 hover:-translate-y-0.5">
+      {/* Portrait Product Image Frame */}
+      <div
+        onClick={openQuickView}
+        className="relative w-full aspect-[3/4] overflow-hidden bg-[#f5f5f5] dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 cursor-pointer"
+      >
+        <LazyImage
+          src={product.images?.[imageIndex] || product.images?.[0] || fallbackImage}
+          fallbackSrc={fallbackImage}
+          alt={product.name}
+          referrerPolicy="no-referrer"
+          className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04] ${
+            product.stock <= 0 ? 'opacity-60 grayscale-[40%]' : ''
+          }`}
+        />
+        {product.images && product.images.length > 1 && imageIndex === 0 && (
+          <img
+            src={product.images[1]}
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            className="hidden lg:block absolute inset-0 w-full h-full object-cover opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none"
+          />
+        )}
+
+        {/* Top-left subtle corner indicator (-XX%, Sold Out) */}
+        <div className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 z-10 flex flex-col gap-1">
+          {discountPercent > 0 && (
+            <span className="bg-zinc-900 dark:bg-[#0055ff] text-white px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold tabular-nums">
+              -{discountPercent}%
+            </span>
+          )}
+          {product.stock <= 0 && (
+            <span className="bg-zinc-900/90 text-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider">
+              Sold Out
+            </span>
+          )}
+        </div>
+
+        {/* Top-right floating action controls */}
+        <div className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3 z-20 flex flex-col gap-1.5 sm:gap-2 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity duration-200">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleWishlist(product);
+            }}
+            aria-label={isWishlisted ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
+            title={isWishlisted ? 'Remove from Wishlist' : 'Add to Wishlist'}
+            className={`w-9 h-9 flex items-center justify-center border transition-colors cursor-pointer ${
+              isWishlisted
+                ? 'bg-rose-600 border-rose-600 text-white'
+                : 'bg-white/95 dark:bg-zinc-900/95 border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:border-zinc-900 dark:hover:border-white'
+            }`}
+          >
+            <Heart size={14} className={isWishlisted ? 'fill-current' : ''} />
+          </button>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleCompare(product);
+            }}
+            aria-label={`Compare ${product.name}`}
+            title="Compare Product"
+            className={`hidden sm:flex w-9 h-9 items-center justify-center border transition-colors cursor-pointer ${
+              isCompared
+                ? 'bg-zinc-900 dark:bg-[#0055ff] border-zinc-900 dark:border-[#0055ff] text-white'
+                : 'bg-white/95 dark:bg-zinc-900/95 border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:border-zinc-900 dark:hover:border-white'
+            }`}
+          >
+            <ArrowRightLeft size={14} />
+          </button>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              openQuickView();
+            }}
+            aria-label={`Quick view ${product.name}`}
+            title="Quick View"
+            className="hidden sm:flex w-9 h-9 items-center justify-center bg-white/95 dark:bg-zinc-900/95 border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:border-zinc-900 dark:hover:border-white transition-colors cursor-pointer"
+          >
+            <Eye size={14} />
+          </button>
+        </div>
+
+        {/* Multi-image dot switcher */}
+        {product.images && product.images.length > 1 && (
+          <div className="absolute bottom-3 left-3 z-20 flex items-center gap-1.5 bg-white/85 dark:bg-zinc-950/85 px-2 py-1 border border-zinc-200/80 dark:border-zinc-800">
+            {product.images.slice(0, 4).map((_, idx) => (
+              <button
+                key={idx}
+                type="button"
+                aria-label={`View image ${idx + 1}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setImageIndex(idx);
+                }}
+                className={`h-1.5 transition-all cursor-pointer ${
+                  idx === imageIndex
+                    ? 'w-3.5 bg-zinc-900 dark:bg-white'
+                    : 'w-1.5 bg-zinc-400 dark:bg-zinc-600'
+                }`}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Product Info Block (Clean unboxed metadata, price, swatches, size chips, CTA) */}
+      <div className="pt-4 flex-1 flex flex-col justify-between gap-3">
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2 text-[11px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <span className="truncate">{product.category}</span>
+            {ratingDetails.count > 0 && (
+              <span className="inline-flex items-center gap-1 font-mono tabular-nums text-zinc-600 dark:text-zinc-300 shrink-0">
+                <Star size={11} className="fill-amber-400 text-amber-400" />
+                {ratingDetails.average.toFixed(1)}
+              </span>
+            )}
+          </div>
+
+          <h4
+            onClick={openQuickView}
+            className="text-[15px] font-semibold text-zinc-900 dark:text-white leading-snug cursor-pointer hover:underline underline-offset-4 line-clamp-1"
+          >
+            {product.name}
+          </h4>
+
+          <div className="flex items-baseline gap-2.5 font-mono tabular-nums">
+            <span className="text-[15px] font-bold text-zinc-900 dark:text-white">
+              ৳{product.price.toLocaleString()}
+            </span>
+            {product.originalPrice && product.originalPrice > product.price && (
+              <span className="text-xs text-zinc-400 dark:text-zinc-500 line-through">
+                ৳{product.originalPrice.toLocaleString()}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Swatches & Size Chips */}
+        <div className="space-y-2.5 pt-1">
+          {/* Color Swatches */}
+          <div className="flex items-center gap-2 md:gap-1.5 flex-wrap" role="group" aria-label="Color options">
+            {availableColors.slice(0, 5).map((color) => {
+              const selected = activeColor === color;
+              const hex = resolveSwatchColor(color);
+              return (
+                <button
+                  key={color}
+                  type="button"
+                  title={color}
+                  aria-label={`Select color ${color}`}
+                  aria-pressed={selected}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveColor(color);
+                  }}
+                  className="min-w-[36px] min-h-[36px] md:min-w-[24px] md:min-h-[24px] flex items-center justify-center cursor-pointer"
+                >
+                  <span
+                    className={`w-6 h-6 md:w-5 md:h-5 border transition-transform block ${
+                      selected
+                        ? 'ring-2 ring-offset-2 ring-zinc-900 dark:ring-white dark:ring-offset-zinc-950 border-zinc-900 dark:border-white scale-105'
+                        : 'border-zinc-300 dark:border-zinc-700 hover:scale-105'
+                    }`}
+                    style={{ backgroundColor: hex }}
+                  />
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Interactive Size Selector Pills (S / M / L / XL) */}
+          <div className="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Size options">
+            {availableSizes.map((size) => {
+              const selected = activeSize === size;
+              const sizeStock = getSizeStock(product, size, activeColor);
+              const outOfSize = product.stock <= 0 || sizeStock <= 0;
+              return (
+                <button
+                  key={size}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveSize(size);
+                  }}
+                  aria-label={`Size ${size}${outOfSize ? ' (out of stock)' : ''}`}
+                  aria-pressed={selected}
+                  className={`min-w-[34px] h-8 px-2 text-[11px] font-semibold border transition-colors cursor-pointer active:scale-95 ${
+                    selected
+                      ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-white dark:text-black dark:border-white'
+                      : outOfSize
+                      ? 'border-zinc-200 dark:border-zinc-800 text-zinc-400 dark:text-zinc-600 line-through'
+                      : 'border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:border-zinc-900 dark:hover:border-white'
+                  }`}
+                >
+                  {size}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Primary Action Button */}
+          <button
+            type="button"
+            onClick={handleDirectAdd}
+            className={`w-full min-h-[42px] px-3 py-2.5 text-xs font-semibold tracking-wide flex items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-[0.99] whitespace-nowrap ${
+              isSoldOut
+                ? 'bg-zinc-100 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-200 dark:hover:bg-zinc-800'
+                : 'bg-zinc-900 dark:bg-[#0055ff] text-white hover:bg-zinc-800 dark:hover:bg-[#0044cc]'
+            }`}
+          >
+            {isSoldOut ? (
+              <>
+                <Bell size={14} />
+                <span>Notify Me</span>
+              </>
+            ) : (
+              <>
+                <ShoppingBag size={14} />
+                <span>Add to Cart</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+};

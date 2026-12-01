@@ -1,0 +1,270 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "StreetThreadX product model",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "price": { "type": "number" },
+        "cost": { "type": "number" },
+        "sku": { "type": "string" },
+        "description": { "type": "string" },
+        "materials": { "type": "string" },
+        "category": { "type": "string", "enum": ["Hoodies", "T-Shirts", "Accessories", "Sweaters"] },
+        "images": { "type": "array", "items": { "type": "string" } },
+        "stock": { "type": "number" },
+        "minStockLevel": { "type": "number" },
+        "sizes": { "type": "array", "items": { "type": "string" } },
+        "variants": { 
+          "type": "array", 
+          "items": { 
+            "type": "object",
+            "properties": {
+              "size": { "type": "string" },
+              "color": { "type": "string" },
+              "stock": { "type": "number" },
+              "sku": { "type": "string" }
+            }
+          }
+        },
+        "isNewArrival": { "type": "boolean" },
+        "isBestSeller": { "type": "boolean" },
+        "colors": { "type": "array", "items": { "type": "string" } },
+        "status": { "type": "string", "enum": ["Draft", "Published"] },
+        "taxCategory": { "type": "string", "enum": ["Standard", "Reduced", "Exempt"] },
+        "seoTitle": { "type": "string" },
+        "seoDescription": { "type": "string" },
+        "seoKeywords": { "type": "string" },
+        "ogImage": { "type": "string" },
+        "ogTitle": { "type": "string" },
+        "ogDescription": { "type": "string" },
+        "ogType": { "type": "string" },
+        "canonicalUrl": { "type": "string" },
+        "seoRobots": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "sales": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "price", "description", "category", "images", "stock", "status"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order record with private admin internal notes",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerEmail": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "isGuestOrder": { "type": "boolean" },
+        "shippingAddress": { "type": "string" },
+        "billingAddress": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "PAYMENT_VERIFIED", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"] },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "total": { "type": "number" },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "isPaid": { "type": "boolean" },
+        "paymentStatus": { "type": "string", "enum": ["PENDING_ADVANCE", "ADVANCE_VERIFIED", "FULLY_PAID", "UNPAID"] },
+        "paymentMethod": { "type": "string" },
+        "advancePaid": { "type": "number" },
+        "dueAmount": { "type": "number" },
+        "amountReceived": { "type": "number" },
+        "changeAmount": { "type": "number" },
+        "notes": { "type": "string" },
+        "internalNotes": { "type": "string", "maxLength": 2000 },
+        "internalNotesUpdatedAt": { "type": "string", "format": "date-time" },
+        "internalNotesUpdatedBy": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["id", "customerName", "customerEmail", "status", "total"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Business expense record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "amount": { "type": "number" },
+        "category": { "type": "string" },
+        "date": { "type": "string" },
+        "notes": { "type": "string" },
+        "receiptUrl": { "type": "string" }
+      },
+      "required": ["id", "title", "amount", "category", "date"]
+    },
+    "ChatSession": {
+      "title": "ChatSession",
+      "description": "Customer support live chat session",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerEmail": { "type": "string" },
+        "lastMessage": { "type": "string" },
+        "lastTimestamp": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "CLOSED"] },
+        "isPresenceActive": { "type": "boolean" },
+        "lastPresenceUpdate": { "type": "string" },
+        "rating": { "type": "number" },
+        "feedbackText": { "type": "string" },
+        "ratedAt": { "type": "string" }
+      },
+      "required": ["id", "customerName", "customerEmail", "status"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message in a chat session",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "text": { "type": "string" },
+        "timestamp": { "type": "string" },
+        "isAdmin": { "type": "boolean" }
+      },
+      "required": ["id", "senderId", "text", "timestamp", "isAdmin"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Administrative user credentials",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "username": { "type": "string" },
+        "password": { "type": "string" },
+        "role": { "type": "string", "enum": ["SUPER_ADMIN", "EDITOR", "SUPPORT"] },
+        "lastLogin": { "type": "string" },
+        "canManageChat": { "type": "boolean" }
+      },
+      "required": ["id", "username", "password", "role"]
+    },
+    "NewsletterSubscription": {
+      "title": "NewsletterSubscription",
+      "description": "Customer newsletter subscription details for marketing lead capture",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "subscribedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["active", "unsubscribed"] },
+        "source": { "type": "string", "enum": ["homepage_popup", "footer"] },
+        "welcomeCode": { "type": "string", "maxLength": 32 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["id", "email", "subscribedAt", "status"]
+    },
+    "PriceAlert": {
+      "title": "PriceAlert",
+      "description": "Customer price drop notification subscription",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "userId": { "type": "string" },
+        "productId": { "type": "string" },
+        "productName": { "type": "string" },
+        "productImage": { "type": "string" },
+        "currentPrice": { "type": "number" },
+        "targetPrice": { "type": "number" },
+        "status": { "type": "string", "enum": ["ACTIVE", "TRIGGERED", "CANCELLED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "triggeredAt": { "type": "string", "format": "date-time" },
+        "notifiedPrice": { "type": "number" }
+      },
+      "required": ["userEmail", "productId", "targetPrice", "status", "createdAt"]
+    },
+    "RestockAlert": {
+      "title": "RestockAlert",
+      "description": "Customer size-specific restock alert subscription for out-of-stock products",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userEmail": { "type": "string", "maxLength": 200 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "productId": { "type": "string", "maxLength": 128 },
+        "productName": { "type": "string", "maxLength": 200 },
+        "productImage": { "type": "string", "maxLength": 1000 },
+        "size": { "type": "string", "maxLength": 32 },
+        "color": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["ACTIVE", "NOTIFIED", "CANCELLED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "notifiedAt": { "type": "string", "format": "date-time" },
+        "restockedQty": { "type": "number" }
+      },
+      "required": ["userEmail", "productId", "size", "status", "createdAt"]
+    },
+    "StoreConfig": {
+      "title": "StoreConfig",
+      "description": "Dynamic storefront settings including announcement banner, delivery charges, MFS checkout numbers, and Meta Pixel ID",
+      "type": "object",
+      "properties": {
+        "announcementEnabled": { "type": "boolean" },
+        "announcementText": { "type": "string", "maxLength": 240 },
+        "deliveryChargeInsideDhaka": { "type": "number" },
+        "deliveryChargeOutsideDhaka": { "type": "number" },
+        "freeDeliveryThreshold": { "type": "number" },
+        "merchantNumbers": { "type": "object" },
+        "facebookPixelId": { "type": "string", "maxLength": 20, "pattern": "^(\\d{5,20})?$" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["announcementEnabled", "announcementText", "deliveryChargeInsideDhaka", "deliveryChargeOutsideDhaka"]
+    }
+  },
+  "firestore": {
+    "admins/{adminId}": {
+      "schema": "AdminUser",
+      "description": "Administrative users for the system"
+    },
+    "products/{productId}": {
+      "schema": "Product",
+      "description": "Collection of products available in the store"
+    },
+    "orders/{orderId}": {
+      "schema": "Order",
+      "description": "Customer orders"
+    },
+    "reviews/{reviewId}": {
+      "schema": "Review",
+      "description": "Product reviews"
+    },
+    "expenses/{expenseId}": {
+      "schema": "Expense",
+      "description": "Business expense records"
+    },
+    "chatSessions/{sessionId}": {
+      "schema": "ChatSession",
+      "description": "Active and archived chat sessions"
+    },
+    "chatSessions/{sessionId}/messages/{messageId}": {
+      "schema": "ChatMessage",
+      "description": "Messages within a chat session"
+    },
+    "newsletters/{subscriptionId}": {
+      "schema": "NewsletterSubscription",
+      "description": "E-mail newsletter subscriptions for marketing campaigns"
+    },
+    "PriceAlerts/{alertId}": {
+      "schema": "PriceAlert",
+      "description": "Customer price drop email notification subscriptions"
+    },
+    "RestockAlerts/{alertId}": {
+      "schema": "RestockAlert",
+      "description": "Customer size-specific restock notification preferences for out-of-stock products"
+    },
+    "config/{configId}": {
+      "schema": "object",
+      "description": "Application configuration and admin-only secrets"
+    },
+    "settings/{settingId}": {
+      "schema": "StoreConfig",
+      "description": "Publicly readable, admin-writable storefront settings (canonical doc: settings/storeConfig)"
+    }
+  }
+}

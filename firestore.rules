@@ -1,0 +1,321 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // REUSABLE AUTH & VALIDATION HELPERS
+    // =========================================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Fast admin check (ZERO get()/exists() reads — safe for `allow list` rules)
+    // IMPORTANT: Replace '<ADMIN_UID>' below with your exact Firebase Auth UID
+    // (copy it from Firebase Console -> Authentication -> Users, or from /admin -> Settings).
+    function isAdminFast() {
+      return isSignedIn() && (
+        request.auth.uid == '<ADMIN_UID>' ||
+        (
+          request.auth.token.email_verified == true &&
+          request.auth.token.email in [
+            'talukderbiplob498@gmail.com',
+            'biplobnbc04@gmail.com',
+            'parvesvai00@gmail.com'
+          ]
+        )
+      );
+    }
+
+    // Full admin check for single-document reads & writes
+    function isAdmin() {
+      return isAdminFast() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // =========================================================================
+    // ENTITY VALIDATION BLUEPRINTS
+    // =========================================================================
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['id', 'name', 'price', 'category', 'stock', 'status']) &&
+        data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
+        data.price is number && data.price > 0 && data.price <= 1000000 &&
+        data.category in ['Hoodies', 'T-Shirts', 'Accessories', 'Sweaters'] &&
+        data.stock is number && data.stock >= 0 && data.stock <= 100000 &&
+        data.status in ['Draft', 'Published'] &&
+        (!data.keys().hasAny(['description']) || (data.description is string && data.description.size() <= 5000)) &&
+        (!data.keys().hasAny(['images']) || (data.images is list && data.images.size() <= 15)) &&
+        (!data.keys().hasAny(['sizes']) || (data.sizes is list && data.sizes.size() <= 12));
+    }
+
+    function isValidGuestStockDeduction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'sales', 'updatedAt']) &&
+        incoming().stock is number &&
+        incoming().stock >= 0 &&
+        incoming().stock <= existing().stock &&
+        (!incoming().keys().hasAny(['sales']) || (incoming().sales is number && incoming().sales >= 0)) &&
+        (!incoming().keys().hasAny(['updatedAt']) || (incoming().updatedAt is string && incoming().updatedAt.size() <= 64));
+    }
+
+    function isValidNewOrder(data, orderId) {
+      return data.keys().hasAll(['id', 'customerName', 'status', 'total', 'shippingAddress', 'orderItems']) &&
+        !data.keys().hasAny(['internalNotes', 'internalNotesUpdatedAt', 'internalNotesUpdatedBy']) &&
+        data.id == orderId &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+        data.status == 'PENDING' &&
+        data.total is number && data.total >= 0 && data.total <= 5000000 &&
+        data.shippingAddress is string && data.shippingAddress.size() >= 4 && data.shippingAddress.size() <= 600 &&
+        data.orderItems is list && data.orderItems.size() >= 1 && data.orderItems.size() <= 50 &&
+        (!data.keys().hasAny(['customerPhone']) || (data.customerPhone is string && data.customerPhone.size() <= 32)) &&
+        (!data.keys().hasAny(['customerEmail']) || (data.customerEmail is string && data.customerEmail.size() <= 200)) &&
+        (!data.keys().hasAny(['transactionId']) || (data.transactionId is string && data.transactionId.size() <= 100));
+    }
+
+    function isValidOrderUpdate(data) {
+      return (!data.keys().hasAny(['status']) || data.status in ['PENDING', 'PAYMENT_VERIFIED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED']) &&
+        (!data.keys().hasAny(['internalNotes']) || (data.internalNotes is string && data.internalNotes.size() <= 2000)) &&
+        (!data.keys().hasAny(['internalNotesUpdatedBy']) || (data.internalNotesUpdatedBy is string && data.internalNotesUpdatedBy.size() <= 100));
+    }
+
+    function isValidStoreConfig(data) {
+      return data.keys().hasAll(['announcementEnabled', 'announcementText', 'deliveryChargeInsideDhaka', 'deliveryChargeOutsideDhaka']) &&
+        data.announcementEnabled is bool &&
+        data.announcementText is string && data.announcementText.size() <= 240 &&
+        data.deliveryChargeInsideDhaka is number && data.deliveryChargeInsideDhaka >= 0 && data.deliveryChargeInsideDhaka <= 5000 &&
+        data.deliveryChargeOutsideDhaka is number && data.deliveryChargeOutsideDhaka >= 0 && data.deliveryChargeOutsideDhaka <= 5000 &&
+        (!data.keys().hasAny(['freeDeliveryThreshold']) || (data.freeDeliveryThreshold is number && data.freeDeliveryThreshold >= 0 && data.freeDeliveryThreshold <= 100000)) &&
+        (!data.keys().hasAny(['facebookPixelId']) || (data.facebookPixelId is string && data.facebookPixelId.size() <= 20 && data.facebookPixelId.matches('^([0-9]{5,20})?$')));
+    }
+
+    function isValidCustomerCheckoutUpsert(data) {
+      return data.keys().hasAll(['name']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        (!data.keys().hasAny(['email']) || (data.email is string && data.email.size() <= 200)) &&
+        (!data.keys().hasAny(['phone']) || (data.phone is string && data.phone.size() <= 32)) &&
+        (!data.keys().hasAny(['address']) || (data.address is string && data.address.size() <= 600));
+    }
+
+    function isValidAdminRecord(data, adminId) {
+      return data.keys().hasAll(['id', 'username', 'role']) &&
+        data.id == adminId &&
+        data.username is string && data.username.size() >= 1 && data.username.size() <= 100 &&
+        data.role in ['SUPER_ADMIN', 'EDITOR', 'SUPPORT', 'ADMIN'] &&
+        (!data.keys().hasAny(['email']) || (data.email is string && data.email.size() <= 200)) &&
+        (!data.keys().hasAny(['uid']) || (data.uid is string && data.uid.size() <= 128));
+    }
+
+    // =========================================================================
+    // COLLECTIONS
+    // =========================================================================
+
+    // Startup connection probe
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // --- Products Collection (Public read, Admin CRUD, strict guest stock-only deduction) ---
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create: if isValidId(productId) && isAdmin() && isValidProduct(incoming());
+      allow update: if isValidId(productId) && (
+        (isAdmin() && isValidProduct(incoming())) ||
+        isValidGuestStockDeduction()
+      );
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    // --- Orders Collection (Admin full control; guest create + exact-ID tracking; owner list) ---
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId);
+      allow list: if isAdminFast() || (
+        isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        resource.data.customerEmail == request.auth.token.email
+      );
+      allow create: if isValidId(orderId) && (
+        isAdmin() || isValidNewOrder(incoming(), orderId)
+      );
+      allow update: if isValidId(orderId) && isAdmin() && isValidOrderUpdate(incoming());
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // --- Storefront Settings (`settings/storeConfig`) ---
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId in ['storeConfig', 'social'] || isAdmin());
+      allow list: if isAdminFast();
+      allow create, update: if isValidId(settingId) && isAdmin() && (
+        settingId != 'storeConfig' || isValidStoreConfig(incoming())
+      );
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    // --- App Config & Secrets (`config/app_settings` public get; `config/app_secrets` admin-only) ---
+    match /config/{configId} {
+      allow get: if isValidId(configId) && (configId == 'app_settings' || isAdmin());
+      allow list: if isAdminFast();
+      allow write: if isValidId(configId) && isAdmin();
+    }
+
+    // --- Customers Collection (PII protected: Admin list/read; checkout upsert allowed) ---
+    match /customers/{customerId} {
+      allow get: if isValidId(customerId) && (
+        isAdmin() ||
+        (isSignedIn() && request.auth.token.email_verified == true && existing().email == request.auth.token.email)
+      );
+      allow list: if isAdminFast();
+      allow create, update: if isValidId(customerId) && (
+        isAdmin() || isValidCustomerCheckoutUpsert(incoming())
+      );
+      allow delete: if isValidId(customerId) && isAdmin();
+    }
+
+    // --- Expenses Collection (Admin Only) ---
+    match /expenses/{expenseId} {
+      allow get: if isValidId(expenseId) && isAdmin();
+      allow list: if isAdminFast();
+      allow write: if isValidId(expenseId) && isAdmin();
+    }
+
+    // --- Admins Registry (Admin Only, auto-bound on verified owner login) ---
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isAdmin();
+      allow list: if isAdminFast();
+      allow create, update: if isValidId(adminId) && isAdmin() && isValidAdminRecord(incoming(), adminId);
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    // --- Reviews Collection (Public read, bounded review create, Admin moderation) ---
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId);
+      allow list: if true;
+      allow create: if isValidId(reviewId) &&
+        incoming().keys().hasAll(['productId', 'rating', 'comment', 'author']) &&
+        incoming().rating is number && incoming().rating >= 1 && incoming().rating <= 5 &&
+        incoming().comment is string && incoming().comment.size() >= 1 && incoming().comment.size() <= 2000 &&
+        incoming().author is string && incoming().author.size() >= 1 && incoming().author.size() <= 120;
+      allow update, delete: if isValidId(reviewId) && isAdmin();
+    }
+
+    // --- Chat Sessions ---
+    match /chatSessions/{sessionId} {
+      allow get: if isValidId(sessionId);
+      allow list: if isAdminFast();
+      allow create, update: if isValidId(sessionId) &&
+        incoming().keys().hasAll(['customerName', 'status']) &&
+        incoming().customerName is string && incoming().customerName.size() <= 120 &&
+        incoming().status in ['ACTIVE', 'CLOSED'];
+      allow delete: if isValidId(sessionId) && isAdmin();
+
+      match /messages/{messageId} {
+        allow get, list: if isValidId(sessionId);
+        allow create: if isValidId(messageId) &&
+          incoming().keys().hasAll(['senderId', 'text', 'timestamp', 'isAdmin']) &&
+          incoming().text is string && incoming().text.size() <= 3000 &&
+          (incoming().isAdmin == false || isAdmin());
+        allow update, delete: if isValidId(messageId) && isAdmin();
+      }
+    }
+
+    // --- Newsletters Collection ---
+    function isValidNewsletterSubscription(data) {
+      return data.keys().hasAll(['email', 'subscribedAt', 'status']) &&
+        data.keys().hasOnly(['email', 'subscribedAt', 'status', 'source', 'welcomeCode', 'updatedAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.subscribedAt is string && data.subscribedAt.size() > 0 && data.subscribedAt.size() <= 64 &&
+        data.status in ['active', 'unsubscribed'] &&
+        (!data.keys().hasAny(['source']) || data.source in ['homepage_popup', 'footer']) &&
+        (!data.keys().hasAny(['welcomeCode']) || (data.welcomeCode is string && data.welcomeCode.size() <= 32)) &&
+        (!data.keys().hasAny(['updatedAt']) || (data.updatedAt is string && data.updatedAt.size() <= 64));
+    }
+
+    match /newsletters/{subscriptionId} {
+      allow get: if isValidId(subscriptionId);
+      allow list: if isAdminFast();
+      allow create, update: if isValidId(subscriptionId) && isValidNewsletterSubscription(incoming());
+      allow delete: if isValidId(subscriptionId) && isAdmin();
+    }
+
+    // --- Custom Forms & Submissions ---
+    match /custom_forms/{formId} {
+      allow get: if isValidId(formId);
+      allow list: if true;
+      allow write: if isValidId(formId) && isAdmin();
+    }
+
+    match /custom_form_submissions/{submissionId} {
+      allow get: if isValidId(submissionId) && isAdmin();
+      allow list: if isAdminFast();
+      allow create: if isValidId(submissionId) && incoming().keys().size() <= 40;
+      allow update, delete: if isValidId(submissionId) && isAdmin();
+    }
+
+    // --- Price Alerts Collection ---
+    match /PriceAlerts/{alertId} {
+      allow get: if isValidId(alertId) && (
+        isAdmin() ||
+        (isSignedIn() && request.auth.token.email_verified == true && existing().userEmail == request.auth.token.email)
+      );
+      allow list: if isAdminFast() || (
+        isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        resource.data.userEmail == request.auth.token.email
+      );
+      allow create, update: if isValidId(alertId) &&
+        incoming().keys().hasAll(['userEmail', 'productId', 'targetPrice', 'status', 'createdAt']) &&
+        incoming().userEmail is string && incoming().userEmail.size() > 0 && incoming().userEmail.size() <= 200 &&
+        incoming().productId is string && incoming().productId.size() > 0 && incoming().productId.size() <= 128 &&
+        incoming().targetPrice is number && incoming().targetPrice > 0 &&
+        incoming().status in ['ACTIVE', 'TRIGGERED', 'CANCELLED'];
+      allow delete: if isValidId(alertId) && (
+        isAdmin() ||
+        (isSignedIn() && request.auth.token.email_verified == true && existing().userEmail == request.auth.token.email)
+      );
+    }
+
+    // --- Size Restock Alerts Collection ---
+    match /RestockAlerts/{alertId} {
+      allow get: if isValidId(alertId) && (
+        isAdmin() ||
+        (isSignedIn() && request.auth.token.email_verified == true && existing().userEmail == request.auth.token.email)
+      );
+      allow list: if isAdminFast() || (
+        isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        resource.data.userEmail == request.auth.token.email
+      );
+      allow create, update: if isValidId(alertId) &&
+        incoming().keys().hasAll(['userEmail', 'productId', 'size', 'status', 'createdAt']) &&
+        incoming().keys().hasOnly(['userEmail', 'userId', 'productId', 'productName', 'productImage', 'size', 'color', 'status', 'createdAt', 'updatedAt', 'notifiedAt', 'restockedQty']) &&
+        incoming().userEmail is string && incoming().userEmail.size() > 3 && incoming().userEmail.size() <= 200 &&
+        incoming().productId is string && incoming().productId.size() > 0 && incoming().productId.size() <= 128 &&
+        incoming().size is string && incoming().size.size() > 0 && incoming().size.size() <= 32 &&
+        incoming().status in ['ACTIVE', 'NOTIFIED', 'CANCELLED'] &&
+        incoming().createdAt is string && incoming().createdAt.size() <= 64;
+      allow delete: if isValidId(alertId) && (
+        isAdmin() ||
+        (isSignedIn() && request.auth.token.email_verified == true && existing().userEmail == request.auth.token.email)
+      );
+    }
+  }
+}
