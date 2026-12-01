@@ -1,0 +1,3 @@
+# Tell Cloudflare Workers Static Assets to never upload or parse legacy `_redirects`
+# (SPA routing is handled natively via `not_found_handling = "single-page-application"` in wrangler.toml)
+_redirects
