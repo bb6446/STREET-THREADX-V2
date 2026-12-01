@@ -1,7 +1,27 @@
+import fs from 'fs';
 import path from 'path';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+
+/**
+ * Cloudflare Workers Static Assets (`not_found_handling = "single-page-application"`
+ * + `html_handling = "auto-trailing-slash"`) handles SPA routing natively and rejects
+ * legacy `/* /index.html 200` `_redirects` files with infinite-loop error [code: 100324].
+ * This safeguard guarantees `dist/_redirects` is never emitted even if reintroduced by a merge.
+ */
+function stripConflictingCloudflareRedirects(): Plugin {
+  return {
+    name: 'strip-conflicting-cloudflare-redirects',
+    apply: 'build',
+    closeBundle() {
+      const distRedirects = path.resolve(process.cwd(), 'dist', '_redirects');
+      if (fs.existsSync(distRedirects)) {
+        fs.rmSync(distRedirects, { force: true });
+      }
+    },
+  };
+}
 
 export default defineConfig(() => {
     return {
@@ -12,7 +32,8 @@ export default defineConfig(() => {
       },
       plugins: [
         react(),
-        tailwindcss()
+        tailwindcss(),
+        stripConflictingCloudflareRedirects()
       ],
       resolve: {
         alias: {
