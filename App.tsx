@@ -1,12 +1,13 @@
 
 
 import ReactGA from 'react-ga4';
-import { Facebook, Instagram, Linkedin, Twitter, Youtube, ArrowRightLeft, X, Share2, Link, Ruler, ArrowUp, Heart, Camera, Upload, Trash2, Maximize2, Star, Eye, ShoppingBag, AlertTriangle, CheckCircle2, Tag, Bell, BellRing } from 'lucide-react';
+import { Facebook, Instagram, Linkedin, Twitter, Youtube, ArrowRightLeft, X, Share2, Link, Ruler, ArrowUp, Heart, Camera, Upload, Trash2, Maximize2, Star, Eye, ShoppingBag, AlertTriangle, CheckCircle2, Tag, Bell, BellRing, Box, Image as ImageIcon } from 'lucide-react';
 import { motion, AnimatePresence, useMotionValue, useTransform, useSpring } from 'motion/react';
-import { ViewState, Product, CartItem, Review, AdminRole, AdminUser, LogEntry, SocialSettings, SocialReferral, Order, OrderItem, DiscountCode, Customer, ChatSession, ChatMessage, Expense, PriceAlert, RestockAlert } from './types';
+import { ViewState, Product, CartItem, Review, AdminRole, AdminUser, LogEntry, SocialSettings, SocialReferral, Order, OrderItem, DiscountCode, Customer, ChatSession, ChatMessage, ChatAgentContext, Expense, PriceAlert, RestockAlert, LookbookCategory, LookbookTrackConfig } from './types';
 import { MOCK_PRODUCTS, ACCENT_COLOR } from './constants';
-import React, { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense, lazy } from 'react';
 import { useOrderStatusNotifications } from './hooks/useOrderStatusNotifications';
+import { useCustomerChat } from './hooks/useCustomerChat';
 const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
 const AdminDashboardApp = lazy(() => import('./src/components/admin/AdminDashboardApp'));
 const LiveEditorPanel = lazy(() => import('./components/LiveEditorPanel').then(m => ({ default: m.LiveEditorPanel })));
@@ -26,6 +27,7 @@ const CustomerLoginView = lazy(() => import('./components/views/CustomerLoginVie
 const CartDrawer = lazy(() => import('./components/CartDrawer').then(m => ({ default: m.CartDrawer })));
 const SearchDrawer = lazy(() => import('./components/SearchDrawer').then(m => ({ default: m.SearchDrawer })));
 const FastTrackCheckoutModal = lazy(() => import('./components/FastTrackCheckoutModal'));
+const QuickView3DPreview = lazy(() => import('./src/components/QuickView3DPreview'));
 import { generateChatAgentResponse } from './services/geminiService';
 import { chatService } from './services/chatService';
 import { expenseService } from './services/expenseService';
@@ -36,9 +38,11 @@ import {
   signInWithGoogle,
   completeRedirectSignIn,
   getFriendlyAuthError,
+  isAuthorizedAppDomain,
   logOut,
   setupRecaptcha,
   signInWithPhone,
+  firebaseConfig,
 } from './src/lib/firebase';
 import { onAuthStateChanged, ConfirmationResult } from 'firebase/auth';
 import { api, getCachedEdgeProducts } from './src/services/api';
@@ -49,7 +53,7 @@ import { adminService } from './services/adminService';
 import { StoreSettingsProvider, useStoreSettings } from './hooks/useStoreSettings';
 import { ThemeProvider, useTheme } from './hooks/useTheme';
 import { AdminProtectedRoute } from './components/AdminProtectedRoute';
-import { AdminGuard } from './src/components/admin/AdminGuard';
+import { AdminGuard, isAuthorizedAdminUser } from './src/components/admin/AdminGuard';
 import { useDocumentMetadata } from './hooks/useDocumentMetadata';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
@@ -57,7 +61,7 @@ import { StoreView } from './components/views/StoreView';
 import { LazyImage } from './components/LazyImage';
 import { StockProgressBar } from './components/StockProgressBar';
 import { ProductReviewsSection } from './components/ProductReviewsSection';
-import firebaseAppletConfig from './firebase-applet-config.json';
+import { EDITORIAL_ASSETS } from './src/assets/editorialAssets';
 
 // --- Color Mapping Helper ---
 const COLOR_MAP: Record<string, string> = {
@@ -195,40 +199,188 @@ function AppContent() {
   const [heroImageIndex, setHeroImageIndex] = useState(0);
 
   const lookbookVideoRef = useRef<HTMLVideoElement | null>(null);
-  const [videoSrc, setVideoSrc] = useState<string>(socialSettings?.lookbookVideoUrl || "https://assets.mixkit.co/videos/preview/mixkit-fashion-model-posing-in-streetwear-outfit-39744-large.mp4");
-  const [videoErrorCount, setVideoErrorCount] = useState(0);
-  const [videoLoadError, setVideoLoadError] = useState(false);
+  const [activeLookbookCategory, setActiveLookbookCategory] = useState<LookbookCategory>('T-Shirts');
+  const [lookbookClipIndex, setLookbookClipIndex] = useState<Record<LookbookCategory, number>>({
+    'T-Shirts': 0,
+    Hoodies: 0,
+  });
+  const [failedLookbookUrls, setFailedLookbookUrls] = useState<string[]>([]);
 
-  const fallbackVideos = useMemo(() => [
-    "https://vjs.zencdn.net/v/oceans.mp4",
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4",
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/SubaruOutbackOnStreetAndDirt.mp4"
-  ], []);
+  const lookbookTracks = useMemo<Record<LookbookCategory, LookbookTrackConfig>>(() => {
+    const isVideoAsset = (url?: string): url is string =>
+      Boolean(
+        url &&
+          typeof url === 'string' &&
+          (/\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(url) || url.includes('lookbook_videos'))
+      );
+
+    const legacyBrokenMixkitUrl =
+      'mixkit-fashion-model-posing-in-streetwear-outfit-39744-large.mp4';
+    const customLookbookUrl =
+      socialSettings?.lookbookVideoUrl &&
+      !socialSettings.lookbookVideoUrl.includes(legacyBrokenMixkitUrl)
+        ? socialSettings.lookbookVideoUrl.trim()
+        : '';
+
+    const published = products.filter((p) => p.status !== 'Draft');
+
+    const pickFeaturedProduct = (
+      primaryCategory: LookbookCategory,
+      secondaryCategory?: Product['category']
+    ): Product | null => {
+      const primaryMatches = published.filter((p) => p.category === primaryCategory);
+      const pool =
+        primaryMatches.length > 0
+          ? primaryMatches
+          : secondaryCategory
+            ? published.filter((p) => p.category === secondaryCategory)
+            : [];
+
+      if (pool.length === 0) return null;
+
+      return [...pool].sort((a, b) => {
+        const aHasVideo = (a.images || []).some(isVideoAsset) ? 1 : 0;
+        const bHasVideo = (b.images || []).some(isVideoAsset) ? 1 : 0;
+        const aScore =
+          ((a.stock || 0) > 0 ? 10 : 0) +
+          aHasVideo * 5 +
+          (a.isNewArrival || a.isBestSeller ? 3 : 0) +
+          Math.min((a.sales || 0) * 0.01, 2);
+        const bScore =
+          ((b.stock || 0) > 0 ? 10 : 0) +
+          bHasVideo * 5 +
+          (b.isNewArrival || b.isBestSeller ? 3 : 0) +
+          Math.min((b.sales || 0) * 0.01, 2);
+        return bScore - aScore;
+      })[0];
+    };
+
+    const collectCategoryVideos = (
+      primaryCategory: LookbookCategory,
+      secondaryCategory?: Product['category']
+    ): string[] =>
+      published
+        .filter(
+          (p) =>
+            p.category === primaryCategory ||
+            (secondaryCategory ? p.category === secondaryCategory : false)
+        )
+        .flatMap((p) => (p.images || []).filter(isVideoAsset));
+
+    const dedupeUrls = (urls: Array<string | undefined>): string[] => {
+      const seen = new Set<string>();
+      const out: string[] = [];
+      for (const item of urls) {
+        const clean = item?.trim();
+        if (clean && !seen.has(clean)) {
+          seen.add(clean);
+          out.push(clean);
+        }
+      }
+      return out;
+    };
+
+    const tshirtFeatured = pickFeaturedProduct('T-Shirts');
+    const hoodieFeatured = pickFeaturedProduct('Hoodies', 'Sweaters');
+
+    const tshirtCandidates = dedupeUrls([
+      ...collectCategoryVideos('T-Shirts'),
+      customLookbookUrl || undefined,
+      'https://assets.mixkit.co/videos/41429/41429-720.mp4',
+      'https://assets.mixkit.co/videos/50485/50485-720.mp4',
+      'https://assets.mixkit.co/videos/41481/41481-720.mp4',
+      'https://assets.mixkit.co/videos/13013/13013-720.mp4',
+    ]);
+
+    const hoodieCandidates = dedupeUrls([
+      ...collectCategoryVideos('Hoodies', 'Sweaters'),
+      'https://assets.mixkit.co/videos/13013/13013-720.mp4',
+      'https://assets.mixkit.co/videos/50481/50481-720.mp4',
+      'https://assets.mixkit.co/videos/43190/43190-720.mp4',
+    ]);
+
+    return {
+      'T-Shirts': {
+        category: 'T-Shirts',
+        candidateUrls: tshirtCandidates,
+        posterSrc: EDITORIAL_ASSETS.tshirtLookbookPoster,
+        featuredProduct: tshirtFeatured,
+        cycleClips: true,
+      },
+      Hoodies: {
+        category: 'Hoodies',
+        candidateUrls: hoodieCandidates,
+        posterSrc: EDITORIAL_ASSETS.hoodieLookbookPoster,
+        featuredProduct: hoodieFeatured,
+        cycleClips: false,
+      },
+    };
+  }, [products, socialSettings?.lookbookVideoUrl]);
 
   useEffect(() => {
-    setVideoSrc(socialSettings?.lookbookVideoUrl || "https://assets.mixkit.co/videos/preview/mixkit-fashion-model-posing-in-streetwear-outfit-39744-large.mp4");
-    setVideoErrorCount(0);
-    setVideoLoadError(false);
+    setLookbookClipIndex({ 'T-Shirts': 0, Hoodies: 0 });
+    setFailedLookbookUrls([]);
   }, [socialSettings?.lookbookVideoUrl]);
+
+  const activeLookbookTrack = lookbookTracks[activeLookbookCategory];
+  const playableLookbookUrls = useMemo(
+    () =>
+      activeLookbookTrack.candidateUrls.filter((url) => !failedLookbookUrls.includes(url)),
+    [activeLookbookTrack.candidateUrls, failedLookbookUrls]
+  );
+
+  const videoLoadError = playableLookbookUrls.length === 0;
+  const rawClipIndex = lookbookClipIndex[activeLookbookCategory] || 0;
+  const safeClipIndex =
+    playableLookbookUrls.length > 0 ? rawClipIndex % playableLookbookUrls.length : 0;
+  const videoSrc = !videoLoadError ? playableLookbookUrls[safeClipIndex] : '';
+  const shouldLoopLookbookVideo =
+    !activeLookbookTrack.cycleClips || playableLookbookUrls.length <= 1;
+  const lookbookClipPosition =
+    !videoLoadError && activeLookbookTrack.cycleClips && playableLookbookUrls.length > 1
+      ? { current: safeClipIndex + 1, total: playableLookbookUrls.length }
+      : null;
+
+  const handleSelectLookbookCategory = useCallback((category: LookbookCategory) => {
+    setActiveLookbookCategory(category);
+    setLookbookClipIndex((prev) => ({ ...prev, [category]: 0 }));
+    setFailedLookbookUrls([]);
+  }, []);
+
+  const handleLookbookVideoEnded = useCallback(() => {
+    if (!activeLookbookTrack.cycleClips || playableLookbookUrls.length <= 1) return;
+    setLookbookClipIndex((prev) => ({
+      ...prev,
+      [activeLookbookCategory]:
+        ((prev[activeLookbookCategory] || 0) + 1) % playableLookbookUrls.length,
+    }));
+  }, [activeLookbookCategory, activeLookbookTrack.cycleClips, playableLookbookUrls.length]);
+
+  const handleLookbookVideoError = useCallback(() => {
+    if (!videoSrc) return;
+    setFailedLookbookUrls((prev) => (prev.includes(videoSrc) ? prev : [...prev, videoSrc]));
+  }, [videoSrc]);
 
   useEffect(() => {
     const video = lookbookVideoRef.current;
-    if (!video) return;
+    if (!video || !videoSrc) return;
 
     video.muted = true;
     video.playsInline = true;
 
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) return;
+
     const playVideo = () => {
       video.play().catch(() => {
-        // Autoplay force play failed
+        // Autoplay force play blocked by browser policy
       });
     };
 
-    // Try playing immediately
     playVideo();
 
-    // Event listener for user interaction to resume if blocked by browser policies
     const handleInteraction = () => {
       if (video.paused) {
         playVideo();
@@ -244,7 +396,7 @@ function AppContent() {
       document.removeEventListener('click', handleInteraction);
       document.removeEventListener('touchstart', handleInteraction);
     };
-  }, [videoSrc]);
+  }, [videoSrc, activeLookbookCategory]);
 
   // Auto-hide rotate cue
   useEffect(() => {
@@ -305,6 +457,19 @@ function AppContent() {
   const [toasts, setToasts] = useState<{id: string, message: React.ReactNode | ((dismiss: () => void) => React.ReactNode), type?: 'default' | 'quickBuy'}[]>([]);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
+  const [quickViewMediaTab, setQuickViewMediaTab] = useState<'photos' | '3d'>('photos');
+  const [lastViewedProduct, setLastViewedProduct] = useState<Product | null>(null);
+
+  useEffect(() => {
+    setQuickViewMediaTab('photos');
+  }, [quickViewProduct?.id]);
+
+  useEffect(() => {
+    const current = selectedProduct || quickViewProduct;
+    if (current) {
+      setLastViewedProduct(current);
+    }
+  }, [selectedProduct, quickViewProduct]);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [selectedSize, setSelectedSize] = useState<string>('');
   const [selectedColor, setSelectedColor] = useState<string>('');
@@ -575,6 +740,7 @@ function AppContent() {
   const [isAiTyping, setIsAiTyping] = useState(false);
   const aiResponseTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastAiRequestTimeRef = useRef<number>(0);
+  const aiRequestSeqRef = useRef<number>(0);
 
   // Admin & Security States
   const [adminUser, setAdminUser] = useState<AdminUser | null>(null);
@@ -600,19 +766,39 @@ function AppContent() {
   const [loginError, setLoginError] = useState('');
 
   // --- Chat Identity Helper ---
-  const getChatIdentity = () => {
-    // 1. Logged in customer email
-    if (customerInfo.email) return customerInfo.email;
-    // 2. Firebase Auth User (Email or UID)
-    if (auth.currentUser) {
-      return auth.currentUser.email || `guest_${auth.currentUser.uid}`;
+  const getOrCreateGuestChatId = () => {
+    try {
+      const existing = localStorage.getItem('street_threadx_guest_id');
+      if (existing && /^guest_[a-zA-Z0-9_-]{8,64}$/.test(existing)) {
+        return existing;
+      }
+      const randomToken =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID().replace(/-/g, '').slice(0, 16)
+          : `${Math.random().toString(36).substring(2, 11)}${Date.now().toString(36).slice(-5)}`;
+      const freshId = `guest_${randomToken}`;
+      localStorage.setItem('street_threadx_guest_id', freshId);
+      return freshId;
+    } catch {
+      return 'guest_fallback01';
     }
-    // 3. Persistent Local Guest ID
-    return localStorage.getItem('street_threadx_guest_id') || 'guest_fallback';
   };
 
-  const chatIdentity = useMemo(() => getChatIdentity(), [customerInfo.email, auth.currentUser?.uid, auth.currentUser?.email]);
-  const chatSessionId = useMemo(() => chatIdentity.replace(/[.@]/g, '_'), [chatIdentity]);
+  const activeChatUid = firebaseAuthUser?.uid || auth.currentUser?.uid || null;
+  const activeChatAuthEmail = firebaseAuthUser?.email || auth.currentUser?.email || '';
+
+  const chatSessionId = useMemo(() => {
+    if (activeChatUid) {
+      return `user_${activeChatUid}`;
+    }
+    return getOrCreateGuestChatId();
+  }, [activeChatUid]);
+
+  const chatIdentity = useMemo(() => {
+    if (activeChatAuthEmail) return activeChatAuthEmail;
+    if (customerInfo.email) return customerInfo.email;
+    return chatSessionId;
+  }, [activeChatAuthEmail, customerInfo.email, chatSessionId]);
 
   // Sync Chat Sessions from Firestore (Admin)
   useEffect(() => {
@@ -642,14 +828,14 @@ function AppContent() {
 
   // --- GOOGLE SIGN-IN & OAUTH DIAGNOSTIC INTROSPECTION ---
   useEffect(() => {
-    const authDomain = firebaseAppletConfig.authDomain;
+    const authDomain = firebaseConfig.authDomain;
     const currentOrigin = window.location.origin;
 
     console.group("%c🔒 Google Auth & Identity Verification Setup Check", "color: #0055ff; font-weight: bold; font-size: 13px;");
     console.log("%cThis automated diagnostic checks your Google Identity/Firebase alignment.", "color: #888;");
     
     if (!authDomain) {
-      console.error("❌ DIAGNOSTIC FAILURE: 'authDomain' is missing or undeclared in firebase-applet-config.json!");
+      console.error("❌ DIAGNOSTIC FAILURE: 'authDomain' is missing or undeclared in resolved Firebase config!");
     } else {
       console.info(`%c1. Active Firebase authDomain: %c${authDomain}`, "color: #333; font-weight: bold;", "color: #0077ff; font-family: monospace;");
       console.info(`%c2. Host Client Origin: %c${currentOrigin}`, "color: #333; font-weight: bold;", "color: #0077ff; font-family: monospace;");
@@ -702,8 +888,7 @@ function AppContent() {
           setCurrentView(ViewState.CUSTOMER_PROFILE);
           showToast(`Welcome back, ${user.displayName || user.email}`);
         } else if (context === 'admin_login') {
-          const fallbackEmails = ['biplobnbc04@gmail.com', 'parvesvai00@gmail.com'];
-          if (fallbackEmails.includes(user.email.toLowerCase())) {
+          if (isAuthorizedAdminUser(user)) {
             setAdminUser({
               id: user.uid,
               username: user.email,
@@ -750,213 +935,273 @@ function AppContent() {
     return () => unsubscribe();
   }, [activeRestockEmail]);
 
-  // Sync messages and presence for the active session (Customer Side)
-  const [sessionInitialized, setSessionInitialized] = useState<string | null>(null);
-
-  useEffect(() => {
-    // If not an admin, we only care about our own session
-    if (adminUser) return;
-    
-    if (isChatOpen && chatSessionId) {
-      let isMounted = true;
-
-      const initSession = async () => {
-        try {
-          const finalName = customerInfo.name || 'GUEST_CONTACT';
-          await chatService.getOrCreateSession(chatIdentity, finalName);
-          if (isMounted) setSessionInitialized(chatSessionId);
-        } catch (err) {
-          console.error("Failed to initialize chat session", err);
-        }
-      };
-      
-      initSession();
-
-      return () => {
-        isMounted = false;
-        setSessionInitialized(null);
-      };
-    }
-  }, [isChatOpen, chatIdentity, chatSessionId, adminUser]);
-
-  useEffect(() => {
-    if (!sessionInitialized || adminUser) return;
-
-    const sessionId = sessionInitialized;
-    
-    // Update presence
-    chatService.updatePresence(sessionId, true);
-    
-    const unsubscribeSession = chatService.subscribeToSession(sessionId, (session) => {
-      if (session) {
-        setChatSessions(prev => {
-          const index = prev.findIndex(s => s.id === sessionId);
-          if (index > -1) {
-            const next = [...prev];
-            // Merge session data while preserving messages
-            const existingMessages = next[index].messages || [];
-            next[index] = { 
-              ...next[index], 
-              ...session, 
-              messages: (session.messages?.length ? session.messages : existingMessages) 
-            };
-            return next;
-          }
-          return [...prev, { ...session, messages: [] }];
-        });
-      }
-    });
-
-    const unsubscribeMessages = chatService.subscribeToMessages(sessionId, (messages) => {
-      setChatSessions(prev => {
-        const index = prev.findIndex(s => s.id === sessionId);
-        if (index === -1) {
-          // If session doesn't exist in local state yet, create a placeholder
-          return [...prev, {
-            id: sessionId,
-            customerName: customerInfo.name || 'GUEST',
-            customerEmail: chatIdentity,
-            status: 'ACTIVE',
-            lastMessage: messages[messages.length - 1]?.text || '',
-            lastTimestamp: messages[messages.length - 1]?.timestamp || new Date().toISOString(),
-            isPresenceActive: true,
-            messages
-          }];
-        }
-        const next = [...prev];
-        next[index] = { ...next[index], messages };
-        return next;
-      });
-    });
-
-    const presenceInterval = setInterval(() => {
-      chatService.updatePresence(sessionId, true);
-    }, 30000);
-
-    return () => {
-      unsubscribeSession();
-      unsubscribeMessages();
-      clearInterval(presenceInterval);
-      chatService.updatePresence(sessionId, false);
-    };
-  }, [sessionInitialized, adminUser]);
-
-  // Admin users list is synced via the guarded adminUser effect above.
-
-  const handleSendMessage = async (text: string, image?: string, isAdmin: boolean = false, targetEmail?: string, targetSessionId?: string) => {
-    if (!isAdmin) {
-      setIsAiTyping(true);
-    }
-    
-    let sessionId = targetSessionId;
-    let emailToUse = isAdmin ? targetEmail : chatIdentity;
-    
-    // Fallback for missing identity
-    if (!emailToUse && !isAdmin && !sessionId) {
-      console.warn("SEND_SIGNAL_ABORTED: No valid identity found. Using emergency fallback.");
-      emailToUse = `guest_emergency_${Date.now()}`;
-    }
-
-    // Determine sessionId
-    if (!sessionId) {
-      if (emailToUse) {
-        sessionId = emailToUse.replace(/[.@]/g, '_');
-      } else {
-        // Ultimate fallback if still no sessionId and it's an admin message without targetEmail
-        console.error("SEND_SIGNAL_ABORTED: Cannot determine sessionId for admin message.");
-        return;
-      }
-    }
-    
-    // Ensure session exists. Only needed for customer-side messages to initiate the room.
-    if (!isAdmin && emailToUse) {
-      await chatService.getOrCreateSession(emailToUse, customerInfo.name || 'GUEST');
-    }
-
-    const newMessage: Omit<ChatMessage, 'id' | 'timestamp'> = {
-      senderId: isAdmin ? 'admin-1' : (auth.currentUser?.uid || 'customer-1'),
-      senderName: isAdmin ? 'ADMIN' : (customerInfo.name || auth.currentUser?.displayName || 'GUEST'),
-      text,
-      image,
-      isAdmin
-    };
-
-    await chatService.sendMessage(sessionId, newMessage);
-
-    if (!isAdmin) {
+  const triggerAiStylistReply = useCallback(
+    (
+      currentText: string,
+      currentImage: string | undefined,
+      targetSessionId: string,
+      recentHistory: ChatMessage[] = []
+    ) => {
       if (aiResponseTimeoutRef.current) {
         clearTimeout(aiResponseTimeoutRef.current);
       }
 
+      const seqId = ++aiRequestSeqRef.current;
+      setIsAiTyping(true);
       const currentIdentity = chatIdentity;
-      const currentSessionId = sessionId;
-      const currentText = text;
-      const currentImage = image;
-      
+
       aiResponseTimeoutRef.current = setTimeout(async () => {
-        // Minimal rate limit for rapid spam prevention only (100ms)
         const now = Date.now();
         if (now - lastAiRequestTimeRef.current < 100) {
-          setIsAiTyping(false);
+          if (seqId === aiRequestSeqRef.current) {
+            setIsAiTyping(false);
+          }
           return;
         }
         lastAiRequestTimeRef.current = now;
 
-        try {
-          if (currentText === 'Track Order') {
-            const hasEmail = customerInfo.email || auth.currentUser?.email;
-            let reply = '';
-            if (hasEmail) {
-              // Mock checking DB
-              reply = `I've checked our system for **${hasEmail}**. Your recent orders are currently being processed. If you have an Order ID, you can also use our Track Order page!`;
-            } else {
-              reply = "Please provide your Order ID or email address, and I'll instantly pull up your tracking details!";
+        const normalizedPrompt = currentText.trim().toLowerCase();
+        const activeEmail = (customerInfo.email || auth.currentUser?.email || '').trim().toLowerCase();
+
+        const matchedOrders = orders
+          .filter((o) => {
+            const matchesEmail = activeEmail && (o.customerEmail || '').toLowerCase() === activeEmail;
+            const matchesMentionedId = o.id && normalizedPrompt.includes(o.id.toLowerCase());
+            return matchesEmail || matchesMentionedId;
+          })
+          .slice(0, 5)
+          .map((o) => ({
+            id: o.id,
+            status: o.status,
+            total: o.total,
+            trackingNumber: o.trackingNumber,
+            carrierCurrentLocation: o.carrierCurrentLocation,
+            carrierEta: o.carrierEta,
+            itemsSummary: (o.orderItems || []).map((i) => `${i.name} x${i.quantity}`).join(', '),
+          }));
+
+        const focusedProductSource = selectedProduct || quickViewProduct || lastViewedProduct;
+        const activeProductContext = focusedProductSource
+          ? {
+              id: focusedProductSource.id,
+              name: focusedProductSource.name,
+              price: focusedProductSource.price,
+              category: focusedProductSource.category,
+              stock: focusedProductSource.stock,
+              sizes: focusedProductSource.sizes,
+              colors: focusedProductSource.colors,
+              description: focusedProductSource.description?.slice(0, 220),
             }
-            await handleSendMessage(reply, undefined, true, currentIdentity, currentSessionId);
+          : null;
+
+        const storeConfig = {
+          insideDhaka: socialSettings?.deliveryCharges?.insideDhaka ?? 70,
+          outsideDhaka: socialSettings?.deliveryCharges?.outsideDhaka ?? 130,
+          freeDeliveryThreshold: socialSettings?.deliveryCharges?.freeDeliveryThreshold ?? 3000,
+          bkash: socialSettings?.merchantNumbers?.bKash || '01929667716',
+          nagad: socialSettings?.merchantNumbers?.Nagad || socialSettings?.merchantNumbers?.bKash || '01929667716',
+          rocket: socialSettings?.merchantNumbers?.Rocket || '',
+        };
+
+        try {
+          if (normalizedPrompt === 'track order' || normalizedPrompt === 'track my order') {
+            let reply = '';
+            if (matchedOrders.length > 0) {
+              const latest = matchedOrders[0];
+              const trackingLine = latest.trackingNumber ? ` · Tracking ID: \`${latest.trackingNumber}\`` : '';
+              const locLine = latest.carrierCurrentLocation ? ` · Location: **${latest.carrierCurrentLocation}**` : '';
+              reply = `Latest order **#${latest.id}** is **${latest.status}**${locLine}${trackingLine}. You can also inspect live courier checkpoints in the **Track Order** tab!`;
+            } else if (activeEmail) {
+              reply = `I checked orders for **${activeEmail}**. Share your **Order ID** (e.g. \`ORD-...\`) or open the **Track Order** tab to pull up live shipment checkpoints!`;
+            } else {
+              reply = 'Please share your **Order ID** (e.g. `ORD-...`) or checkout email, and I will pull up your live tracking status right away!';
+            }
+            if (seqId !== aiRequestSeqRef.current) return;
+            await handleSendMessage(reply, undefined, true, currentIdentity, targetSessionId, true);
             return;
           }
 
-          if (currentText === 'Check Availability') {
-             const inStockCount = products.filter(p => p.stock > 0).length;
-             const totalItems = products.reduce((acc, p) => acc + p.stock, 0);
-             await handleSendMessage(`**Live Stock Update:**\nWe currently have **${inStockCount} unique styles** in stock, with a total of **${totalItems} units** ready to ship immediately from our warehouse. Let me know if you are looking for a specific size or fit!`, undefined, true, currentIdentity, currentSessionId);
-             return;
+          if (normalizedPrompt === 'dhaka delivery time') {
+            await handleSendMessage(
+              `**Dhaka & Nationwide Delivery:**\n• **Inside Dhaka:** 24–48 hours (৳${storeConfig.insideDhaka})\n• **Outside Dhaka:** 2–4 business days via Steadfast / RedX (৳${storeConfig.outsideDhaka})\n• **Free Delivery:** Orders over ৳${storeConfig.freeDeliveryThreshold.toLocaleString()} ship free nationwide.`,
+              undefined,
+              true,
+              currentIdentity,
+              targetSessionId,
+              true
+            );
+            return;
           }
 
-          if (currentText === 'Quick Returns') {
-             await handleSendMessage(`**Bespoke Return Rules:**\n• **7-Day Window:** You have 7 days from the delivery date to initiate a return.\n• **Condition:** Items must be unworn, unwashed, and have original tags attached.\n• **Process:** Contact us here or email support to get your pre-paid shipping label.`, undefined, true, currentIdentity, currentSessionId);
-             return;
+          if (normalizedPrompt === 'size guide') {
+            await handleSendMessage(
+              `**STREET THREADX Oversized Fit Guide:**\n• **M:** Chest 42" · Length 27.5" (Relaxed)\n• **L:** Chest 44" · Length 28.5" (Drop-shoulder)\n• **XL:** Chest 46" · Length 29.5" (Boxy oversized)\n\nShare your height and preferred fit and I'll recommend your exact size!`,
+              undefined,
+              true,
+              currentIdentity,
+              targetSessionId,
+              true
+            );
+            return;
           }
 
-          // Merge customerInfo with firebase auth to ensure correct login status is passed
+          if (normalizedPrompt === 'bkash / nagad help') {
+            await handleSendMessage(
+              `**bKash / Nagad Payment Help:**\n• **bKash:** \`${storeConfig.bkash}\`\n• **Nagad:** \`${storeConfig.nagad}\`\n\n1. Select **Send Money** or **Payment** to the number above.\n2. Enter your **TrxID** and sender phone number at checkout.\n3. Orders verify within minutes — share your Order ID or TrxID here if you need instant help.`,
+              undefined,
+              true,
+              currentIdentity,
+              targetSessionId,
+              true
+            );
+            return;
+          }
+
+          if (normalizedPrompt === 'check availability') {
+            const inStockCount = products.filter(p => p.stock > 0).length;
+            const totalItems = products.reduce((acc, p) => acc + p.stock, 0);
+            await handleSendMessage(
+              `**Live Stock Update:**\nWe currently have **${inStockCount} unique styles** in stock, with **${totalItems} units** ready to ship immediately. Let me know which piece or size you're eyeing!`,
+              undefined,
+              true,
+              currentIdentity,
+              targetSessionId,
+              true
+            );
+            return;
+          }
+
+          if (normalizedPrompt === 'quick returns') {
+            await handleSendMessage(
+              `**7-Day Return & Exchange Policy:**\n• **Window:** 7 days from delivery date.\n• **Condition:** Unworn, unwashed, original tags intact.\n• **Process:** Share your Order ID here and our team will arrange pickup or size swap.`,
+              undefined,
+              true,
+              currentIdentity,
+              targetSessionId,
+              true
+            );
+            return;
+          }
+
           const activeUserContext = {
             ...customerInfo,
             email: customerInfo.email || auth.currentUser?.email || '',
             name: customerInfo.name || auth.currentUser?.displayName || '',
           };
-          
+
           const leanProducts = products.map(p => ({
             id: p.id,
             name: p.name,
             price: p.price,
             category: p.category,
             stock: p.stock,
+            sizes: p.sizes,
             status: p.status,
             description: p.description?.substring(0, 200) || '',
-            images: [] // Strip images to avoid huge base64 payloads crashing the fetch
+            images: []
           })) as Product[];
 
-          const aiResponse = await generateChatAgentResponse(currentText, leanProducts, activeUserContext, cart, currentImage);
-          await handleSendMessage(aiResponse, undefined, true, currentIdentity, currentSessionId);
+          const agentContext: ChatAgentContext = {
+            history: recentHistory.slice(-8).map((m) => ({
+              text: m.text,
+              isAdmin: m.isAdmin,
+              timestamp: m.timestamp,
+            })),
+            activeProduct: activeProductContext,
+            recentOrders: matchedOrders,
+            storeConfig,
+          };
+
+          const aiResponse = await generateChatAgentResponse(
+            currentText,
+            leanProducts,
+            activeUserContext,
+            cart,
+            currentImage,
+            agentContext
+          );
+          if (seqId !== aiRequestSeqRef.current) return;
+          await handleSendMessage(aiResponse, undefined, true, currentIdentity, targetSessionId, true);
         } catch (error: any) {
           console.warn("CORE_AI_NOTICE:", error);
-          await handleSendMessage("Thanks for reaching out! Our streetwear stylists are on deck. Feel free to ask about our sizing, limited-edition drops, or order tracking.", undefined, true, currentIdentity, currentSessionId);
+          if (seqId !== aiRequestSeqRef.current) return;
+          await handleSendMessage(
+            "Thanks for reaching out! Ask about sizing, limited-edition drops, bKash/Nagad checkout, or order tracking anytime.",
+            undefined,
+            true,
+            currentIdentity,
+            targetSessionId,
+            true
+          );
         } finally {
-          setIsAiTyping(false);
+          if (seqId === aiRequestSeqRef.current) {
+            setIsAiTyping(false);
+          }
           aiResponseTimeoutRef.current = null;
         }
-      }, 200); // Blazing fast 0.2 second (200ms) reply!
+      }, 200);
+    },
+    [chatIdentity, customerInfo, products, cart, orders, socialSettings, selectedProduct, quickViewProduct, lastViewedProduct]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (aiResponseTimeoutRef.current) {
+        clearTimeout(aiResponseTimeoutRef.current);
+        aiResponseTimeoutRef.current = null;
+      }
+    };
+  }, []);
+
+  // Unified customer chat hook: preserves guest_{token} / user_{uid} scoping,
+  // manages optimistic message delivery + retry queue, and tracks unread badges.
+  const customerChat = useCustomerChat({
+    sessionId: chatSessionId,
+    identity: chatIdentity,
+    customerName: customerInfo.name || auth.currentUser?.displayName || 'GUEST',
+    senderId: auth.currentUser?.uid || chatSessionId || 'customer-1',
+    isOpen: isChatOpen,
+    isDisabled: Boolean(adminUser),
+    onCustomerMessageSent: (text, image, targetSessionId, recentHistory) => {
+      triggerAiStylistReply(text, image, targetSessionId, recentHistory);
+    },
+  });
+
+  // Admin & automated bot message dispatcher
+  const handleSendMessage = async (
+    text: string,
+    image?: string,
+    isAdmin: boolean = false,
+    targetEmail?: string,
+    targetSessionId?: string,
+    isBotReply: boolean = false
+  ) => {
+    if (!isAdmin) {
+      await customerChat.sendMessage(text, image);
+      return;
     }
+
+    let sessionId = targetSessionId;
+    const emailToUse = targetEmail;
+
+    if (!sessionId) {
+      if (emailToUse) {
+        sessionId = emailToUse.replace(/[^a-zA-Z0-9_-]/g, '_');
+      } else {
+        console.error("SEND_SIGNAL_ABORTED: Cannot determine sessionId for admin message.");
+        return;
+      }
+    }
+
+    const newMessage: Omit<ChatMessage, 'id' | 'timestamp'> = {
+      senderId: isBotReply ? 'ai-stylist' : 'admin-1',
+      senderName: isBotReply ? 'Support Agent' : 'ADMIN',
+      text,
+      image,
+      isAdmin: true
+    };
+
+    await chatService.sendMessage(sessionId, newMessage);
   };
 
   const handleRatingSubmit = async (rating: number, comment?: string) => {
@@ -972,7 +1217,7 @@ function AppContent() {
         } else {
           csatReplyText = `⭐ **CSAT Feedbacks Registered: ${rating}/5**\n\n**Satisfaction Stylist Desk:**\nWe note your ${rating}/5 rating and apologize that your experience was less than perfect. Your concerns and comments: "${comment || 'N/A'}" have been logged to Firestore and escalated directly to our stylist support lead. We will reach out to you shortly to resolve this!`;
         }
-        await handleSendMessage(csatReplyText, undefined, true, chatIdentity, chatSessionId);
+        await handleSendMessage(csatReplyText, undefined, true, chatIdentity, chatSessionId, true);
         setIsAiTyping(false);
       }, 200); // 0.2 seconds instant follow-up!
     } catch (err) {
@@ -1984,14 +2229,12 @@ function AppContent() {
         return;
       }
       
-      // Look up logged in Google user's email against the Admins list in Firestore
-      const mappedAdmin = adminUsersList.find(u => u.username.toLowerCase() === user.email?.toLowerCase());
-      
-      // Keep hardcoded fallback if they lock themselves out of Firestore
-      const fallbackEmails = ["biplobnbc04@gmail.com", "parvesvai00@gmail.com"];
-      const isFallback = user.email && fallbackEmails.includes(user.email.toLowerCase());
+      // Look up logged in Google user's email against the Admins list in Firestore or strict AdminGuard policy
+      const mappedAdmin = user.emailVerified
+        ? adminUsersList.find(u => u.username.toLowerCase() === user.email?.toLowerCase())
+        : undefined;
 
-      if (mappedAdmin || isFallback) {
+      if (mappedAdmin || isAuthorizedAdminUser(user)) {
         const finalUser: AdminUser = {
           id: user.uid,
           username: mappedAdmin ? mappedAdmin.username : (user.email || 'Admin'),
@@ -2021,50 +2264,27 @@ function AppContent() {
 
   // Customer Verifications
   const handleVerifyEmailWithGoogle = async () => {
-    console.log("handleVerifyEmailWithGoogle transaction triggered by customer checkout verification flow.");
     try {
-      const user = await signInWithGoogle();
-      console.log("Customer-side Firebase signInWithGoogle completed in checkout. Returned User Object:", user);
-      
-      if (user) {
-        console.log("User verification values parsed:", {
-          displayName: user.displayName,
-          email: user.email,
-          emailVerified: user.emailVerified,
-          uid: user.uid
-        });
-      } else {
-        console.warn("User object was falsy or undefined after signInWithGoogle");
+      const user = await signInWithGoogle({
+        context: 'checkout',
+        allowRedirectFallback: true,
+      });
+
+      if (!user) {
+        showToast('Redirecting to Google Sign-In...');
+        return;
       }
 
-      if (user && user.email) {
+      if (user.email) {
         setCustomerInfo(prev => ({ ...prev, email: user.email!, name: user.displayName || prev.name }));
         setIsEmailVerified(true);
-        const toasts = [{id: Math.random().toString(), message: 'Email Verified via Google'}];
-        setToasts(toasts);
-        console.log("Verification state set successfully! IsEmailVerified: true");
+        showToast('Email Verified via Google');
       } else {
-        console.error("Verification error: Signed in user has no active or associated email address.");
-        const toasts = [{id: Math.random().toString(), message: 'Google verification failed: Missing Email'}];
-        setToasts(toasts);
+        showToast('Google verification failed: Missing Email');
       }
     } catch (error: any) {
-      console.error("handleVerifyEmailWithGoogle catch block triggered. Raw error details:", error);
-      console.error("Error Code: ", error?.code);
-      console.error("Error Message: ", error?.message);
-      console.error("Error Stack: ", error?.stack);
-
-      let msg = `Verification Failed: ${error?.code || 'AUTH_ERR'}`;
-      if (error?.code === 'auth/unauthorized-domain' || error?.message?.includes('unauthorized domain')) {
-        msg = "Domain not authorized. Please add this URL to Firebase Console > Authentication > Settings > Authorized domains.";
-      } else if (error?.code === 'auth/popup-blocked') {
-        msg = "Google Sign-In popup was blocked by your browser. Please allow popups or open the app in a new tab.";
-      } else if (error?.code === 'auth/popup-closed-by-user' || error?.code === 'auth/cancelled-popup-request') {
-        msg = "Google Sign-In was cancelled or blocked by the browser. Please allow popups or open in a new tab.";
-      }
-      
-      const toasts = [{id: Math.random().toString(), message: msg}];
-      setToasts(toasts);
+      const friendly = getFriendlyAuthError(error);
+      showToast(`${friendly.title}: ${friendly.message}`);
     }
   };
 
@@ -2073,7 +2293,7 @@ function AppContent() {
     setIsDiagnosticRunning(true);
     setShowDiagnosticModal(true);
     
-    const authDomain = firebaseAppletConfig.authDomain;
+    const authDomain = firebaseConfig.authDomain;
     const currentOrigin = window.location.origin;
     let isInIframe = false;
     try {
@@ -2088,7 +2308,7 @@ function AppContent() {
       currentOrigin,
       checks: {
         authDomainPresent: !!authDomain,
-        domainMatch: authDomain ? currentOrigin.includes(authDomain) : false,
+        domainMatch: isAuthorizedAppDomain(window.location.hostname),
         isInIframe
       }
     };
@@ -2383,7 +2603,8 @@ function AppContent() {
   const hasCustomDarkBg =
     isDark &&
     socialSettings.appearance?.middleColor &&
-    socialSettings.appearance.middleColor.toLowerCase() !== '#000000';
+    socialSettings.appearance.middleColor.toLowerCase() !== '#000000' &&
+    socialSettings.appearance.middleColor.toLowerCase() !== '#ffffff';
 
   return (
     <div 
@@ -2406,7 +2627,7 @@ function AppContent() {
               setSelectedLiveElement('banner');
             }
           }}
-          className={`fixed top-0 w-full z-[60] text-center py-2 text-[10px] font-black uppercase tracking-widest pointer-events-auto transition-all ${
+          className={`fixed top-0 w-full h-8 px-3 z-[60] flex items-center justify-center text-center text-[10px] font-black uppercase tracking-widest pointer-events-auto transition-all ${
             isLiveEditMode 
               ? `cursor-pointer ring-2 ${selectedLiveElement === 'banner' ? 'ring-yellow-400' : 'ring-transparent hover:ring-[#0055ff]'}` 
               : ''
@@ -2505,13 +2726,15 @@ function AppContent() {
             addToCart={addToCart}
             getProductRatingDetails={getProductRatingDetails}
             lookbookVideoRef={lookbookVideoRef}
+            activeLookbookCategory={activeLookbookCategory}
+            onSelectLookbookCategory={handleSelectLookbookCategory}
+            lookbookTracks={lookbookTracks}
             videoLoadError={videoLoadError}
-            setVideoLoadError={setVideoLoadError}
             videoSrc={videoSrc}
-            setVideoSrc={setVideoSrc}
-            videoErrorCount={videoErrorCount}
-            setVideoErrorCount={setVideoErrorCount}
-            fallbackVideos={fallbackVideos}
+            shouldLoopLookbookVideo={shouldLoopLookbookVideo}
+            lookbookClipPosition={lookbookClipPosition}
+            onLookbookVideoEnded={handleLookbookVideoEnded}
+            onLookbookVideoError={handleLookbookVideoError}
             reviews={reviews}
             onRequestRestockAlert={(product, size, color) => setRestockModalContext({ product, size, color })}
           />
@@ -2583,7 +2806,7 @@ function AppContent() {
         )}
 
         {currentView === ViewState.CUSTOMER_PROFILE && customerInfo?.email && (
-          <div className="pt-20">
+          <div className="pt-[108px] sm:pt-[124px] lg:pt-20">
             <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-zinc-900 dark:text-white font-semibold uppercase text-xs tracking-widest">Loading Profile...</div>}>
               <CustomerProfile 
                 customerInfo={customerInfo}
@@ -2612,7 +2835,7 @@ function AppContent() {
         )}
 
         {currentView === ViewState.TRACK_ORDER && (
-          <div className="pt-20">
+          <div className="pt-[108px] sm:pt-[124px] lg:pt-20">
             <Suspense fallback={<div className="min-h-[60vh] flex items-center justify-center text-xs font-semibold uppercase tracking-widest text-zinc-500">Loading Order Tracker...</div>}>
               <OrderTracking 
                 orders={orders}
@@ -2790,6 +3013,7 @@ function AppContent() {
             setIsCartOpen={setIsCartOpen}
             cart={cart}
             removeFromCart={removeFromCart}
+            updateCartQuantity={updateCartQuantity}
             cartTotal={cartTotal}
             setIsCheckoutOpen={setIsCheckoutOpen}
             setCheckoutErrors={setCheckoutErrors}
@@ -3599,31 +3823,88 @@ function AppContent() {
 
       {quickViewProduct && (
         <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setQuickViewProduct(null)}></div>
-          <div className="relative w-full max-w-4xl max-h-[92dvh] overflow-y-auto bg-white dark:bg-[#0a0a0a] border-t sm:border border-zinc-200 dark:border-zinc-800 shadow-2xl flex flex-col md:flex-row animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200">
+          <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" onClick={() => setQuickViewProduct(null)}></div>
+          <div className={`relative w-full max-w-4xl max-h-[92dvh] overflow-y-auto border-t sm:border shadow-2xl flex flex-col md:flex-row animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200 ${isDark ? 'bg-[#0a0a0a] border-zinc-800 text-white' : 'bg-white border-zinc-200 text-zinc-900'}`}>
             {/* Close button */}
             <button
               type="button"
               onClick={() => setQuickViewProduct(null)}
               aria-label="Close quick view"
-              className="absolute top-3 right-3 sm:top-4 sm:right-4 z-20 w-10 h-10 flex items-center justify-center text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white bg-white/95 dark:bg-zinc-900/95 border border-zinc-200 dark:border-zinc-800 rounded-full transition-colors cursor-pointer"
+              className={`absolute top-3 right-3 sm:top-4 sm:right-4 z-20 w-10 h-10 flex items-center justify-center border rounded-full transition-colors cursor-pointer ${isDark ? 'text-zinc-300 hover:text-white bg-zinc-900/95 border-zinc-800' : 'text-zinc-600 hover:text-zinc-900 bg-white/95 border-zinc-200'}`}
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
             </button>
 
-            <div className="w-full md:w-1/2 bg-[#FAEDEB]/40 dark:bg-zinc-950 flex items-center justify-center p-5 sm:p-8 border-b md:border-b-0 md:border-r border-zinc-200 dark:border-zinc-800 relative">
-              {quickViewProduct.originalPrice && quickViewProduct.originalPrice > quickViewProduct.price && (
-                <span className="absolute top-4 left-4 bg-zinc-900 dark:bg-[#0055ff] text-white px-2.5 py-1 text-xs font-semibold tabular-nums">
-                  -{Math.round(((quickViewProduct.originalPrice - quickViewProduct.price) / quickViewProduct.originalPrice) * 100)}%
-                </span>
+            <div className={`w-full md:w-1/2 flex flex-col justify-between p-4 sm:p-6 border-b md:border-b-0 md:border-r relative ${isDark ? 'bg-zinc-950 border-zinc-800' : 'bg-[#FAEDEB]/40 border-zinc-200'}`}>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                {quickViewProduct.originalPrice && quickViewProduct.originalPrice > quickViewProduct.price ? (
+                  <span className={`px-2.5 py-1 text-xs font-semibold tabular-nums text-white ${isDark ? 'bg-[#0055ff]' : 'bg-zinc-900'}`}>
+                    -{Math.round(((quickViewProduct.originalPrice - quickViewProduct.price) / quickViewProduct.originalPrice) * 100)}%
+                  </span>
+                ) : <span />}
+
+                <div
+                  role="tablist"
+                  aria-label="Quick view media mode"
+                  className={`inline-flex items-center p-0.5 border text-[11px] font-semibold uppercase tracking-wider ${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-zinc-200'}`}
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={quickViewMediaTab === 'photos'}
+                    onClick={() => setQuickViewMediaTab('photos')}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 transition-colors cursor-pointer ${
+                      quickViewMediaTab === 'photos'
+                        ? (isDark ? 'bg-white text-black' : 'bg-zinc-900 text-white')
+                        : (isDark ? 'text-zinc-400 hover:text-white' : 'text-zinc-600 hover:text-zinc-900')
+                    }`}
+                  >
+                    <ImageIcon size={12} />
+                    <span>Photos</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={quickViewMediaTab === '3d'}
+                    onClick={() => setQuickViewMediaTab('3d')}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 transition-colors cursor-pointer ${
+                      quickViewMediaTab === '3d'
+                        ? (isDark ? 'bg-[#0055ff] text-white' : 'bg-zinc-900 text-white')
+                        : (isDark ? 'text-zinc-400 hover:text-white' : 'text-zinc-600 hover:text-zinc-900')
+                    }`}
+                  >
+                    <Box size={12} />
+                    <span>3D Preview</span>
+                  </button>
+                </div>
+              </div>
+
+              {quickViewMediaTab === 'photos' ? (
+                <div className="flex-1 flex items-center justify-center min-h-[290px] sm:min-h-[380px]">
+                  <img
+                    loading="lazy"
+                    src={quickViewProduct.images?.[0]}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-auto max-h-[280px] sm:max-h-[370px] object-contain"
+                    alt={quickViewProduct.name}
+                  />
+                </div>
+              ) : (
+                <Suspense
+                  fallback={
+                    <div className={`w-full h-[290px] sm:h-[380px] flex flex-col items-center justify-center gap-2 border ${isDark ? 'bg-[#0c0e14] border-zinc-800 text-zinc-400' : 'bg-zinc-100 border-zinc-200 text-zinc-600'}`}>
+                      <div className="w-6 h-6 border-2 border-[#0055ff] border-t-transparent rounded-full animate-spin" />
+                      <span className="text-[11px] font-semibold uppercase tracking-widest">Loading 3D Turntable…</span>
+                    </div>
+                  }
+                >
+                  <QuickView3DPreview
+                    product={quickViewProduct}
+                    isDark={isDark}
+                    activeColor={quickViewProduct.colors?.[0]}
+                  />
+                </Suspense>
               )}
-              <img
-                loading="lazy"
-                src={quickViewProduct.images?.[0]}
-                referrerPolicy="no-referrer"
-                className="w-full h-auto max-h-[280px] sm:max-h-[380px] object-contain"
-                alt={quickViewProduct.name}
-              />
             </div>
 
             <div className="w-full md:w-1/2 p-5 sm:p-8 flex flex-col justify-between space-y-5">
@@ -3712,7 +3993,7 @@ function AppContent() {
               </div>
 
               {/* Sticky Bottom Action Bar on Mobile / Clean CTA Row on Desktop */}
-              <div className="sticky bottom-0 -mx-5 sm:mx-0 px-5 sm:px-0 py-3 sm:py-0 bg-white/95 dark:bg-[#0a0a0a]/95 backdrop-blur-sm border-t sm:border-t-0 border-zinc-200 dark:border-zinc-800 space-y-2.5">
+              <div className={`sticky bottom-0 -mx-5 sm:mx-0 px-5 sm:px-0 py-3 sm:py-0 backdrop-blur-sm border-t sm:border-t-0 space-y-2.5 ${isDark ? 'bg-[#0a0a0a]/95 border-zinc-800' : 'bg-white/95 border-zinc-200'}`}>
                 {(() => {
                   const chosenSize = selectedSize || quickViewProduct.sizes?.[0] || 'L';
                   const qvStock = getSizeStock(quickViewProduct, chosenSize, quickViewProduct.colors?.[0]);
@@ -3731,7 +4012,11 @@ function AppContent() {
                             color: quickViewProduct.colors?.[0],
                           })
                         }
-                        className="w-full min-h-[46px] bg-zinc-900 dark:bg-[#0055ff] text-white font-semibold uppercase tracking-wider text-xs flex items-center justify-center gap-2 cursor-pointer"
+                        className={`w-full min-h-[46px] text-white font-semibold uppercase tracking-wider text-xs flex items-center justify-center gap-2 cursor-pointer transition-all duration-150 motion-reduce:transform-none ${
+                          isDark
+                            ? 'bg-[#0055ff] shadow-[0_3px_0_0_#002d8a] hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-none'
+                            : 'bg-zinc-900 shadow-[0_3px_0_0_#000000] hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-none'
+                        }`}
                       >
                         {existingQvAlert ? <BellRing size={14} /> : <Bell size={14} />}
                         <span>{existingQvAlert ? `Alert Active (${existingQvAlert.size})` : 'Notify on Restock'}</span>
@@ -3746,7 +4031,11 @@ function AppContent() {
                           addToCart(quickViewProduct, chosenSize, quickViewProduct.colors?.[0], 1, true);
                           setQuickViewProduct(null);
                         }}
-                        className="min-h-[46px] px-4 bg-white dark:bg-zinc-900 border border-zinc-900 dark:border-zinc-600 text-zinc-900 dark:text-white font-semibold uppercase tracking-wider text-xs hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer whitespace-nowrap"
+                        className={`min-h-[46px] px-4 border font-semibold uppercase tracking-wider text-xs transition-all duration-150 cursor-pointer whitespace-nowrap motion-reduce:transform-none ${
+                          isDark
+                            ? 'bg-zinc-900 border-zinc-600 text-white hover:bg-zinc-800 shadow-[0_3px_0_0_#27272a] hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-none'
+                            : 'bg-white border-zinc-900 text-zinc-900 hover:bg-zinc-100 shadow-[0_3px_0_0_#18181b] hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-none'
+                        }`}
                       >
                         Add to Cart
                       </button>
@@ -3758,7 +4047,11 @@ function AppContent() {
                           setIsCartOpen(false);
                           setIsCheckoutOpen(true);
                         }}
-                        className="min-h-[46px] px-4 bg-zinc-900 dark:bg-[#0055ff] text-white font-semibold uppercase tracking-wider text-xs hover:bg-zinc-800 dark:hover:bg-[#0044cc] transition-colors cursor-pointer whitespace-nowrap"
+                        className={`min-h-[46px] px-4 text-white font-semibold uppercase tracking-wider text-xs transition-all duration-150 cursor-pointer whitespace-nowrap motion-reduce:transform-none ${
+                          isDark
+                            ? 'bg-[#0055ff] hover:bg-[#0044cc] shadow-[0_3px_0_0_#002d8a] hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-none'
+                            : 'bg-zinc-900 hover:bg-zinc-800 shadow-[0_3px_0_0_#000000] hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-none'
+                        }`}
                       >
                         Buy Now
                       </button>
@@ -3817,7 +4110,7 @@ function AppContent() {
         !isNewsletterPopupOpen &&
         !showDiagnosticModal &&
         !expandedReviewImage && (
-        <div className="md:hidden fixed bottom-0 w-full z-50 bg-white/95 dark:bg-black/95 backdrop-blur-md border-t border-zinc-200 dark:border-zinc-800 pb-safe">
+        <div className={`md:hidden fixed bottom-0 w-full z-50 backdrop-blur-md border-t pb-safe ${isDark ? 'bg-black/95 border-zinc-800' : 'bg-white/95 border-zinc-200'}`}>
           <div className="flex justify-around items-center h-16 px-2 relative">
             <button 
               type="button"
@@ -4005,12 +4298,19 @@ function AppContent() {
       <Suspense fallback={null}>
         <ChatWidget 
           isOpen={isChatOpen}
-          onToggle={() => setIsChatOpen(!isChatOpen)}
-          onSendMessage={(text, image) => handleSendMessage(text, image)}
-          session={chatSessions.find(s => s.id === chatSessionId)}
+          onToggle={() => setIsChatOpen(prev => !prev)}
+          onSendMessage={customerChat.sendMessage}
+          onRetryMessage={customerChat.retryMessage}
+          onRetryAllFailed={customerChat.retryAllFailed}
+          onMarkAsRead={customerChat.markAsRead}
+          unreadCount={customerChat.unreadCount}
+          failedCount={customerChat.failedCount}
+          session={customerChat.session}
+          messages={customerChat.messages}
           customerName={customerInfo.name || 'Guest'}
           isTyping={isAiTyping}
           onSubmitRating={handleRatingSubmit}
+          activeProduct={selectedProduct || quickViewProduct || lastViewedProduct}
           hideFloatingTrigger={
             currentView === ViewState.ADMIN_DASHBOARD ||
             isCartOpen ||

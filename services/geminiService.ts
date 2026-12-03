@@ -1,4 +1,4 @@
-import { ChatMessage, Product } from "../types";
+import { ChatAgentContext, ChatMessage, Product } from "../types";
 
 const getApiUrl = () => {
   return import.meta.env.VITE_API_URL || "";
@@ -135,57 +135,85 @@ export const getLocalChatAgentFallback = (
   message: string,
   products: Product[] = [],
   customerInfo?: any,
-  cartItems: any[] = []
+  cartItems: any[] = [],
+  context?: ChatAgentContext
 ): string => {
   const msgLower = (message || '').toLowerCase();
-  const userName = customerInfo?.name ? customerInfo.name.split(' ')[0] : 'there';
+  const userName = customerInfo?.name && customerInfo.name !== 'Guest' ? customerInfo.name.split(' ')[0] : 'there';
   const activeProducts = (products || []).filter(p => p.status === 'Published' || p.stock > 0);
+  const insideDhaka = context?.storeConfig?.insideDhaka ?? 70;
+  const outsideDhaka = context?.storeConfig?.outsideDhaka ?? 130;
+  const freeThreshold = context?.storeConfig?.freeDeliveryThreshold ?? 3000;
+  const bkashNum = context?.storeConfig?.bkash || '01929667716';
+  const nagadNum = context?.storeConfig?.nagad || bkashNum;
 
-  if (msgLower.includes('track') || msgLower.includes('order') || msgLower.includes('shipping') || msgLower.includes('delivery') || msgLower.includes('where is')) {
-    return `Hey ${userName}! Orders are processed within 24 hours. Delivery takes 2-4 business days in Dhaka and 3-7 days nationwide across Bangladesh. You can track your order status anytime using the Track Order tab in the menu!`;
+  const recentOrders = context?.recentOrders || [];
+  const matchedOrder =
+    recentOrders.find((o) => msgLower.includes(o.id.toLowerCase())) ||
+    recentOrders[0];
+
+  if (msgLower.includes('track') || msgLower.includes('order') || msgLower.includes('shipping') || msgLower.includes('delivery') || msgLower.includes('dhaka') || msgLower.includes('where is')) {
+    if (matchedOrder && (msgLower.includes('track') || msgLower.includes('order') || msgLower.includes('where') || msgLower.includes(matchedOrder.id.toLowerCase()))) {
+      const trackingMeta = matchedOrder.trackingNumber ? ` · Tracking: \`${matchedOrder.trackingNumber}\`` : '';
+      const locationMeta = matchedOrder.carrierCurrentLocation ? ` (${matchedOrder.carrierCurrentLocation})` : '';
+      return `Order **#${matchedOrder.id}** is currently **${matchedOrder.status}**${locationMeta}${trackingMeta}. Inside Dhaka delivers in 24–48h (৳${insideDhaka}) and nationwide takes 2–4 business days (৳${outsideDhaka}).`;
+    }
+    return `Hey ${userName}! Inside Dhaka courier delivery arrives within **24–48 hours** (৳${insideDhaka}), and nationwide delivery takes **2–4 business days** (৳${outsideDhaka}). Orders over ৳${freeThreshold.toLocaleString()} ship free! Share your Order ID if you need live tracking.`;
   }
 
   if (msgLower.includes('return') || msgLower.includes('refund') || msgLower.includes('exchange')) {
-    return `We offer a 7-day technical verification return window on all unworn items with original tags attached. Reach out to our team here with your Order ID and we'll process your return or exchange immediately!`;
+    return `We offer a **7-day return & size exchange window** on unworn items with original tags attached. Reach out here with your Order ID and our team will assist immediately.`;
   }
 
   if (msgLower.includes('payment') || msgLower.includes('pay') || msgLower.includes('advance') || msgLower.includes('bkash') || msgLower.includes('nagad') || msgLower.includes('rocket') || msgLower.includes('cod')) {
-    return `To secure limited-run streetwear specimens, we require a 50% advance via bKash, Nagad, Rocket, or Card, with the remaining 50% paid upon delivery. This guarantees your exclusive size reservation!`;
+    return `You can reserve your piece with a **50% advance** via **bKash** (\`${bkashNum}\`) or **Nagad** (\`${nagadNum}\`) and pay the remaining 50% on delivery. Enter your TrxID at checkout for fast verification.`;
   }
 
   if (msgLower.includes('size') || msgLower.includes('sizing') || msgLower.includes('fit') || msgLower.includes('chart') || msgLower.includes('measure')) {
-    return `Our streetwear garments feature an engineered boxy, relaxed oversized drop-shoulder fit. If you prefer a tailored look, choose your standard size; for a statement oversized silhouette, size up one step. Check any product card for its interactive Size Chart!`;
+    return `STREET THREADX pieces have a relaxed drop-shoulder boxy streetwear cut:\n• **M:** Chest 42" · Length 27.5"\n• **L:** Chest 44" · Length 28.5"\n• **XL:** Chest 46" · Length 29.5"\nShare your height and preferred fit for an exact size recommendation.`;
   }
 
-  const foundProduct = activeProducts.find(p => msgLower.includes(p.name.toLowerCase()));
-  if (foundProduct) {
-    return `The **${foundProduct.name}** is currently ${foundProduct.stock > 0 ? `in stock (${foundProduct.stock} units left)` : 'selling fast'} for ৳${foundProduct.price}. It's one of our standout pieces in the ${foundProduct.category} line! Would you like me to reserve your size?`;
+  const focusedProduct =
+    activeProducts.find((p) => msgLower.includes(p.name.toLowerCase())) ||
+    (context?.activeProduct?.name
+      ? activeProducts.find((p) => p.id === context.activeProduct?.id || p.name.toLowerCase() === context.activeProduct?.name?.toLowerCase()) ||
+        (msgLower.includes('ask about') || msgLower.includes('this') || msgLower.includes('price') || msgLower.includes('stock') || msgLower.includes('color')
+          ? (context.activeProduct as Product)
+          : undefined)
+      : undefined);
+
+  if (focusedProduct && (msgLower.includes(focusedProduct.name.toLowerCase()) || msgLower.includes('ask about') || msgLower.includes('this') || msgLower.includes('stock') || msgLower.includes('price'))) {
+    const sizesStr = Array.isArray(focusedProduct.sizes) && focusedProduct.sizes.length > 0 ? ` in sizes **${focusedProduct.sizes.join(', ')}**` : '';
+    const stockStr = typeof focusedProduct.stock === 'number'
+      ? (focusedProduct.stock > 0 ? `${focusedProduct.stock} units in stock` : 'currently out of stock')
+      : 'available now';
+    return `**${focusedProduct.name}** is **৳${Number(focusedProduct.price || 0).toLocaleString()}** (${stockStr})${sizesStr}. ${focusedProduct.description ? `${focusedProduct.description.slice(0, 120)} ` : ''}Would you like help picking a size or placing a 50% bKash/Nagad advance order?`;
   }
 
   if (msgLower.includes('hoodie') || msgLower.includes('hoodies')) {
     const hoodies = activeProducts.filter(p => p.category?.toLowerCase().includes('hoodie'));
     if (hoodies.length > 0) {
-      return `Our heavyweight graphic hoodies are in high demand right now! Check out the **${hoodies[0].name}** (৳${hoodies[0].price}). Made with 420+ GSM premium fleece for that perfect structured drape.`;
+      return `Our heavyweight hoodies are in high demand right now! Check out **${hoodies[0].name}** (**৳${hoodies[0].price.toLocaleString()}**) in 420+ GSM structured fleece.`;
     }
   }
 
   if (msgLower.includes('tee') || msgLower.includes('t-shirt') || msgLower.includes('shirt')) {
     const tees = activeProducts.filter(p => p.category?.toLowerCase().includes('t-shirt') || p.category?.toLowerCase().includes('tee'));
     if (tees.length > 0) {
-      return `Our heavyweight streetwear tees feature custom drop-shoulder cuts and screen-printed graphics. Check out the **${tees[0].name}** (৳${tees[0].price}) in our catalog!`;
+      return `Our drop-shoulder tees feature heavyweight combed cotton and custom screen prints—check out **${tees[0].name}** (**৳${tees[0].price.toLocaleString()}**)!`;
     }
   }
 
   if (cartItems.length > 0 && (msgLower.includes('cart') || msgLower.includes('checkout') || msgLower.includes('buy'))) {
-    return `You currently have ${cartItems.length} item(s) in your bag! Tap the cart icon at the top right anytime to finalize your reservation with our 50% advance drop system.`;
+    return `You currently have **${cartItems.length} item(s)** in your bag! Open your cart anytime to complete checkout with 50% bKash/Nagad advance or Cash on Delivery.`;
   }
 
   if (activeProducts.length > 0) {
     const featured = activeProducts[0];
-    return `Yo ${userName}! Welcome to StreetThreadX. We engineer limited-edition streetwear drops with custom cuts and heavyweight fabrics. Trending right now is our **${featured.name}** (${featured.category}, ৳${featured.price}). How can I help level up your fit today?`;
+    return `Hey ${userName}! Welcome to STREET THREADX. Trending right now is **${featured.name}** (${featured.category}, **৳${featured.price.toLocaleString()}**). Ask about sizing, Dhaka delivery, or bKash/Nagad checkout anytime!`;
   }
 
-  return `Welcome to StreetThreadX! We specialize in premium limited-drop streetwear, custom hoodies, and oversized essentials. Feel free to ask about our current drop, sizing, 50% advance payments, or delivery timelines!`;
+  return `Welcome to STREET THREADX! Ask about current drops, sizing, Dhaka courier delivery, 50% bKash/Nagad checkout, or order tracking.`;
 };
 
 export const generateChatAgentResponse = async (
@@ -193,21 +221,23 @@ export const generateChatAgentResponse = async (
   products: Product[], 
   customerInfo?: any, 
   cartItems: any[] = [], 
-  imageBase64DataUrl?: string
+  imageBase64DataUrl?: string,
+  context?: ChatAgentContext
 ): Promise<string> => {
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000);
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
 
     const response = await fetch(`${getApiUrl()}/api/ai/generate-chat-response`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message, products, customerInfo, cartItems, imageBase64DataUrl }),
+      body: JSON.stringify({ message, products, customerInfo, cartItems, imageBase64DataUrl, context }),
       signal: controller.signal
     });
     clearTimeout(timeoutId);
 
-    if (response.ok) {
+    const contentType = response.headers.get("content-type") || "";
+    if (response.ok && contentType.includes("application/json")) {
       const data = await response.json();
       if (data && typeof data.response === 'string' && data.response.trim().length > 0) {
         return data.response;
@@ -217,7 +247,7 @@ export const generateChatAgentResponse = async (
     console.warn("Chat agent network note:", error?.message || "Local fallback active");
   }
 
-  return getLocalChatAgentFallback(message, products, customerInfo, cartItems);
+  return getLocalChatAgentFallback(message, products, customerInfo, cartItems, context);
 };
 
 export const generateResponseSuggestions = async (messages: ChatMessage[]) => {

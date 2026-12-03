@@ -2,6 +2,8 @@ import React, { useRef, useEffect } from 'react';
 import { X, ArrowRightLeft, Heart, Search, Trash2, Clock } from 'lucide-react';
 import { Product } from '../types';
 import { LazyImage } from './LazyImage';
+import { EDITORIAL_ASSETS } from '../src/assets/editorialAssets';
+import { useTheme } from '../hooks/useTheme';
 
 interface SearchDrawerProps {
   isSearchOpen: boolean;
@@ -36,6 +38,7 @@ export const SearchDrawer: React.FC<SearchDrawerProps> = ({
   wishlist,
   toggleWishlist
 }) => {
+  const { isDark } = useTheme();
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -81,7 +84,7 @@ export const SearchDrawer: React.FC<SearchDrawerProps> = ({
         className="absolute inset-0 bg-black/50 dark:bg-black/80 backdrop-blur-sm animate-in fade-in duration-300"
         onClick={() => setIsSearchOpen(false)}
       ></div>
-      <div className="relative w-full max-w-2xl bg-white dark:bg-[#0a0a0a] text-zinc-900 dark:text-white border border-zinc-200 dark:border-zinc-800 flex flex-col p-4 sm:p-6 animate-in slide-in-from-top-4 duration-300 shadow-2xl mx-3 sm:mx-4 max-h-[calc(100dvh-4.5rem)] overflow-y-auto">
+      <div className={`relative w-full max-w-2xl border flex flex-col p-4 sm:p-6 animate-in slide-in-from-top-4 duration-300 shadow-2xl mx-3 sm:mx-4 max-h-[calc(100dvh-4.5rem)] overflow-y-auto ${isDark ? 'bg-[#0a0a0a] text-white border-zinc-800' : 'bg-white text-zinc-900 border-zinc-200'}`}>
         {/* Search Input Form */}
         <form
           onSubmit={(e) => {
@@ -102,7 +105,7 @@ export const SearchDrawer: React.FC<SearchDrawerProps> = ({
                 handleExecuteSearch(searchQuery);
               }
             }}
-            className="w-full min-h-[48px] bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-300 dark:border-zinc-800 pl-4 pr-24 py-3 text-base sm:text-sm font-medium text-zinc-900 dark:text-white outline-none focus:border-zinc-900 dark:focus:border-[#0055ff] transition-all placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
+            className={`w-full min-h-[48px] border pl-4 pr-24 py-3 text-base sm:text-sm font-medium outline-none transition-all ${isDark ? 'bg-zinc-900/80 border-zinc-800 text-white focus:border-[#0055ff] placeholder:text-zinc-500' : 'bg-zinc-50 border-zinc-300 text-zinc-900 focus:border-zinc-900 placeholder:text-zinc-400'}`}
             data-testid="search-catalog-input"
             id="search-catalog-input"
             autoComplete="off"
@@ -174,8 +177,8 @@ export const SearchDrawer: React.FC<SearchDrawerProps> = ({
                     aria-label={`Search for ${term}`}
                     className={`group min-h-[40px] flex items-center gap-2 px-3 py-1.5 cursor-pointer transition-all border ${
                       isActive
-                        ? 'bg-[#FAEDEB] dark:bg-[#0055ff]/15 border-zinc-900 dark:border-[#0055ff] text-zinc-900 dark:text-[#4da6ff]'
-                        : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-zinc-900 dark:hover:border-[#0055ff]'
+                        ? (isDark ? 'bg-[#0055ff]/15 border-[#0055ff] text-[#4da6ff]' : 'bg-[#FAEDEB] border-zinc-900 text-zinc-900')
+                        : (isDark ? 'bg-zinc-900 border-zinc-800 text-zinc-300 hover:border-[#0055ff]' : 'bg-zinc-50 border-zinc-200 text-zinc-700 hover:border-zinc-900')
                     }`}
                   >
                     <span className="text-xs font-semibold">
@@ -219,7 +222,7 @@ export const SearchDrawer: React.FC<SearchDrawerProps> = ({
                   <div className="relative w-14 h-16 shrink-0 bg-[#F7F7F7] dark:bg-zinc-900 overflow-hidden">
                     <LazyImage
                       src={product.images?.[0]}
-                      fallbackSrc="/src/assets/images/base_collection_tee_1795415099535.jpg"
+                      fallbackSrc={EDITORIAL_ASSETS.baseTee}
                       alt={product.name}
                       rootMargin="100px 0px"
                       className={`w-full h-full object-cover ${product.stock <= 0 ? 'opacity-40' : ''}`}

@@ -1024,21 +1024,45 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({
       {/* Main Content Shell */}
       <div className="flex-1 lg:pl-60 flex flex-col min-w-0 pb-20 lg:pb-8">
         {/* Clean Single-Row Top Bar */}
-        <header className="sticky top-0 z-20 h-16 bg-white/95 dark:bg-[#111113]/95 backdrop-blur-sm border-b border-zinc-200 dark:border-zinc-800 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+        <header
+          className={`sticky top-0 z-20 h-16 backdrop-blur-sm border-b px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 transition-colors ${
+            isDark
+              ? 'bg-[#111113]/95 border-zinc-800 text-zinc-100'
+              : 'bg-white border-zinc-200 text-zinc-900'
+          }`}
+        >
           <div className="flex items-center gap-2 min-w-0 text-sm">
-            <span className="font-bold tracking-tight text-zinc-900 dark:text-white lg:hidden whitespace-nowrap">
+            <span
+              className={`font-bold tracking-tight lg:hidden whitespace-nowrap ${
+                isDark ? 'text-white' : 'text-zinc-900'
+              }`}
+            >
               STREET THREADX
             </span>
-            <span className="text-zinc-300 dark:text-zinc-700 lg:hidden" aria-hidden="true">
+            <span
+              className={`lg:hidden ${isDark ? 'text-zinc-700' : 'text-zinc-300'}`}
+              aria-hidden="true"
+            >
               /
             </span>
-            <span className="text-zinc-500 dark:text-zinc-400 hidden lg:inline whitespace-nowrap">
+            <span
+              className={`hidden lg:inline whitespace-nowrap ${
+                isDark ? 'text-zinc-400' : 'text-zinc-500'
+              }`}
+            >
               Admin
             </span>
-            <span className="text-zinc-300 dark:text-zinc-700 hidden lg:inline" aria-hidden="true">
+            <span
+              className={`hidden lg:inline ${isDark ? 'text-zinc-700' : 'text-zinc-300'}`}
+              aria-hidden="true"
+            >
               /
             </span>
-            <span className="font-semibold text-zinc-900 dark:text-white truncate">
+            <span
+              className={`font-semibold truncate ${
+                isDark ? 'text-white' : 'text-zinc-900'
+              }`}
+            >
               {activeTab === 'orders'
                 ? 'Orders'
                 : activeTab === 'products'
@@ -1060,14 +1084,22 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({
               type="button"
               onClick={toggleTheme}
               aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="w-10 h-10 flex items-center justify-center border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors cursor-pointer"
+              className={`w-10 h-10 flex items-center justify-center border transition-colors cursor-pointer ${
+                isDark
+                  ? 'border-zinc-800 bg-[#18181B] text-zinc-200 hover:bg-zinc-800 hover:text-white'
+                  : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900'
+              }`}
             >
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
             <button
               type="button"
               onClick={onExitToStorefront}
-              className="lg:hidden min-h-[40px] px-3 text-xs font-medium border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors whitespace-nowrap cursor-pointer"
+              className={`lg:hidden min-h-[40px] px-3 text-xs font-medium border transition-colors whitespace-nowrap cursor-pointer ${
+                isDark
+                  ? 'border-zinc-800 bg-[#18181B] text-zinc-200 hover:bg-zinc-800 hover:text-white'
+                  : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900'
+              }`}
             >
               Store
             </button>
@@ -1075,7 +1107,11 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({
               <button
                 type="button"
                 onClick={openAddProductModal}
-                className="min-h-[40px] px-4 py-2 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                className={`min-h-[40px] px-4 py-2 text-xs font-semibold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                  isDark
+                    ? 'bg-white text-zinc-900 hover:bg-zinc-200'
+                    : 'bg-zinc-900 text-white hover:bg-zinc-800'
+                }`}
               >
                 <Plus className="w-4 h-4" />
                 Add Product

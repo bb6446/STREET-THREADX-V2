@@ -239,7 +239,8 @@ export const Navbar: React.FC<{
   const useCustomHeaderBg =
     theme === 'dark' &&
     customHeaderColor &&
-    customHeaderColor.toLowerCase() !== '#000000';
+    customHeaderColor.toLowerCase() !== '#000000' &&
+    customHeaderColor.toLowerCase() !== '#ffffff';
 
   return (
     <nav
@@ -247,14 +248,16 @@ export const Navbar: React.FC<{
         isBannerEnabled && currentView === ViewState.STORE ? 'top-8' : 'top-0'
       } ${
         !useCustomHeaderBg
-          ? 'bg-white/95 dark:bg-black/90 border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-white'
+          ? theme === 'dark'
+            ? 'bg-black/95 border-zinc-800 text-white'
+            : 'bg-white/95 border-zinc-200 text-zinc-900'
           : 'border-zinc-800 text-white'
       }`}
       style={useCustomHeaderBg ? { backgroundColor: `${customHeaderColor}E6` } : undefined}
     >
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 h-16 sm:h-20 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
-        {/* Zone 1: Left Navigation Links (Desktop) & Hamburger Menu (Mobile/Tablet) */}
-        <div className="flex items-center gap-5 min-w-0">
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-10 h-16 sm:h-20 flex items-center justify-between gap-1.5 sm:gap-3 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-4">
+        {/* Zone 1: Left Navigation Links (Desktop) & Hamburger + Compact Brand (Mobile/Tablet) */}
+        <div className="flex items-center gap-1.5 sm:gap-3 lg:gap-5 min-w-0">
           <button
             type="button"
             onClick={() => {
@@ -263,9 +266,25 @@ export const Navbar: React.FC<{
             }}
             aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={isMobileMenuOpen}
-            className="lg:hidden min-w-[44px] min-h-[44px] -ml-2 flex items-center justify-center text-zinc-800 dark:text-zinc-200 hover:text-black dark:hover:text-white transition-colors cursor-pointer"
+            className="lg:hidden min-w-[34px] min-[375px]:min-w-[40px] sm:min-w-[44px] min-h-[44px] -ml-1 sm:-ml-2 flex items-center justify-center text-zinc-800 dark:text-zinc-200 hover:text-black dark:hover:text-white transition-colors cursor-pointer shrink-0"
           >
             {isMobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
+
+          {/* Compact Brand Mark on Mobile / Tablet (< 1024px) */}
+          <button
+            type="button"
+            onClick={() => onNavigate('ALL', false)}
+            className="lg:hidden heading-font text-[12px] min-[375px]:text-[15px] sm:text-xl font-extrabold tracking-[0.03em] min-[375px]:tracking-[0.05em] sm:tracking-[0.06em] uppercase text-zinc-900 dark:text-white hover:opacity-80 transition-opacity whitespace-nowrap min-w-0 truncate cursor-pointer flex items-center min-h-[44px]"
+          >
+            <span className="truncate">STREET THREADX</span>
+            <span
+              onClick={handleSecretClick}
+              className="text-zinc-900 dark:text-[#0055ff] select-none cursor-default shrink-0"
+              title=""
+            >
+              .
+            </span>
           </button>
 
           <div className="hidden lg:flex items-center gap-5 text-[12px] font-medium tracking-wide">
@@ -303,12 +322,12 @@ export const Navbar: React.FC<{
           </div>
         </div>
 
-        {/* Zone 2: Centered Brand Mark */}
-        <div className="flex items-center justify-center shrink-0">
+        {/* Zone 2: Centered Brand Mark (Desktop lg+) */}
+        <div className="hidden lg:flex items-center justify-center shrink-0">
           <button
             type="button"
             onClick={() => onNavigate('ALL', false)}
-            className="heading-font text-base sm:text-xl font-extrabold tracking-[0.06em] uppercase text-zinc-900 dark:text-white hover:opacity-80 transition-opacity whitespace-nowrap shrink-0 cursor-pointer flex items-center"
+            className="heading-font text-xl font-extrabold tracking-[0.06em] uppercase text-zinc-900 dark:text-white hover:opacity-80 transition-opacity whitespace-nowrap shrink-0 cursor-pointer flex items-center"
           >
             <span>STREET THREADX</span>
             <span
@@ -322,7 +341,7 @@ export const Navbar: React.FC<{
         </div>
 
         {/* Zone 3: Right Utility Cluster */}
-        <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 lg:gap-3 min-w-0">
+        <div className="flex items-center justify-end gap-0.5 sm:gap-2 lg:gap-3 shrink-0 min-w-0">
           {/* Compact Header Quick Order Tracking Form (Desktop lg+) */}
           <div ref={trackContainerRef} className="hidden lg:block relative">
             <form
@@ -539,9 +558,10 @@ export const Navbar: React.FC<{
             type="button"
             onClick={toggleTheme}
             data-testid="theme-toggle-button"
+            aria-pressed={theme === 'dark'}
             aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
             title={theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white transition-colors cursor-pointer"
+            className="min-w-[34px] min-[375px]:min-w-[40px] sm:min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0055ff]"
           >
             {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
           </button>
@@ -550,7 +570,7 @@ export const Navbar: React.FC<{
           <button
             type="button"
             onClick={toggleSearch}
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white transition-colors cursor-pointer"
+            className="min-w-[34px] min-[375px]:min-w-[40px] sm:min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white transition-colors cursor-pointer"
             aria-label="Search catalog"
             title="Search"
           >
@@ -587,7 +607,7 @@ export const Navbar: React.FC<{
             }}
             aria-label="Quick track order"
             aria-expanded={isMobileTrackOpen}
-            className={`lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center transition-colors cursor-pointer ${
+            className={`lg:hidden min-w-[34px] min-[375px]:min-w-[40px] sm:min-w-[44px] min-h-[44px] flex items-center justify-center transition-colors cursor-pointer ${
               isMobileTrackOpen || currentView === ViewState.TRACK_ORDER
                 ? 'text-zinc-900 dark:text-[#0055ff]'
                 : 'text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white'
@@ -597,12 +617,12 @@ export const Navbar: React.FC<{
             <MapPin size={18} />
           </button>
 
-          {/* Cart Button with Total + Bag Icon + Count Badge */}
+          {/* Cart Button: Icon + Count Badge on mobile/tablet, plus Total on xl+ */}
           <button
             type="button"
             onClick={toggleCart}
             aria-label={`Shopping bag, ${cartCount} items`}
-            className={`relative min-w-[44px] min-h-[44px] px-2 flex items-center justify-center gap-2 text-zinc-900 dark:text-white hover:opacity-80 transition-transform duration-200 cursor-pointer ${
+            className={`relative min-w-[38px] min-[375px]:min-w-[44px] min-h-[44px] px-1.5 sm:px-2 mr-0.5 flex items-center justify-center gap-2 text-zinc-900 dark:text-white hover:opacity-80 transition-transform duration-200 cursor-pointer ${
               cartBounce ? 'scale-110' : 'scale-100'
             }`}
           >
@@ -667,14 +687,64 @@ export const Navbar: React.FC<{
         </div>
       </div>
 
+      {/* Mobile & Tablet Horizontally Scrollable Category Bar (< 1024px) */}
+      <div
+        aria-label="Mobile category navigation"
+        className="lg:hidden border-t border-zinc-200/80 dark:border-zinc-800/80"
+      >
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-11 flex items-center gap-5 overflow-x-auto no-scrollbar">
+          {navItems.map((item) => {
+            const isActive = currentView === ViewState.STORE && activeFilter === item.filter;
+            return (
+              <button
+                key={`mobile-strip-${item.filter}`}
+                type="button"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  setIsMobileTrackOpen(false);
+                  onNavigate(item.filter, item.scroll);
+                }}
+                className={`h-full inline-flex items-center text-xs tracking-wide whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0055ff] ${
+                  isActive
+                    ? 'border-zinc-900 dark:border-[#0055ff] text-zinc-900 dark:text-white font-semibold'
+                    : 'border-transparent text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white font-medium'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => {
+              setIsMobileMenuOpen(false);
+              setIsMobileTrackOpen(false);
+              setView(ViewState.SUPPORT);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className={`h-full inline-flex items-center text-xs tracking-wide whitespace-nowrap shrink-0 border-b-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0055ff] ${
+              currentView === ViewState.SUPPORT
+                ? 'border-zinc-900 dark:border-[#0055ff] text-zinc-900 dark:text-white font-semibold'
+                : 'border-transparent text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white font-medium'
+            }`}
+          >
+            Support
+          </button>
+        </div>
+      </div>
+
       {/* Responsive Mobile & Tablet Slide-Out Navigation Drawer */}
       {isMobileMenuOpen && (
         <>
           <div
-            className="lg:hidden fixed inset-x-0 top-16 sm:top-20 bottom-0 bg-black/45 backdrop-blur-xs z-40"
+            className={`lg:hidden fixed inset-x-0 bottom-0 bg-black/45 backdrop-blur-xs z-40 ${
+              isBannerEnabled && currentView === ViewState.STORE
+                ? 'top-[140px] sm:top-[156px]'
+                : 'top-[108px] sm:top-[124px]'
+            }`}
             onClick={() => setIsMobileMenuOpen(false)}
           />
-          <div className="lg:hidden relative z-50 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-5 py-5 space-y-4 shadow-2xl max-h-[calc(100dvh-4.5rem)] overflow-y-auto pb-safe">
+          <div className="lg:hidden relative z-50 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-5 py-5 space-y-4 shadow-2xl max-h-[calc(100dvh-7.5rem)] overflow-y-auto pb-safe">
             <div className="grid grid-cols-2 gap-2.5">
               {navItems.map((item) => {
                 const isActive = currentView === ViewState.STORE && activeFilter === item.filter;
@@ -737,7 +807,7 @@ export const Navbar: React.FC<{
 
       {/* Mobile & Tablet Slim Quick-Track Tray */}
       {isMobileTrackOpen && (
-        <div className="lg:hidden relative z-50 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-black/95 px-4 py-3.5 space-y-2.5 shadow-lg max-h-[calc(100dvh-4.5rem)] overflow-y-auto pb-safe">
+        <div className="lg:hidden relative z-50 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-black/95 px-4 py-3.5 space-y-2.5 shadow-lg max-h-[calc(100dvh-7.5rem)] overflow-y-auto pb-safe">
           <form onSubmit={(e) => handleTrackFormSubmit(e, 'mobile')} className="flex items-center gap-2">
             <input
               ref={mobileTrackInputRef}

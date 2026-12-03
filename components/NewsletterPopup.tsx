@@ -25,7 +25,9 @@ interface NewsletterPopupProps {
   onShopNow?: () => void;
 }
 
-const POPUP_IMAGE = '/src/assets/images/spring_summer_lookbook_1795415100088.jpg';
+import { EDITORIAL_ASSETS } from '../src/assets/editorialAssets';
+
+const POPUP_IMAGE = EDITORIAL_ASSETS.springSummer;
 const WELCOME_CODE = 'WELCOME100';
 
 export const NewsletterPopup: React.FC<NewsletterPopupProps> = ({

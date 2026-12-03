@@ -1,5 +1,6 @@
 {
   "firestore": {
+    "database": "ai-studio-streetthreadxsto-d893314c-d94b-4a8b-b9d8-fb450dff9f43",
     "rules": "firestore.rules"
   },
   "storage": {

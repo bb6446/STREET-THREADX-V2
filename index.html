@@ -15,29 +15,54 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/jpeg" href="/logo.jpg">
     <link rel="manifest" href="/manifest.json">
     <script>
       (function () {
         try {
           var saved = localStorage.getItem('street_threadx_theme');
-          if (saved === 'dark') {
+          var initialTheme = saved === 'light' ? 'light' : 'dark';
+          if (initialTheme === 'dark') {
             document.documentElement.classList.add('dark');
           } else {
             document.documentElement.classList.remove('dark');
           }
-        } catch (e) {}
-        // Prevent uncaught errors injected by third-party browser extensions from disrupting the page
+          document.documentElement.style.colorScheme = initialTheme;
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+          document.documentElement.style.colorScheme = 'dark';
+        }
+        // Prevent uncaught errors & unhandled rejections injected by third-party browser extensions (e.g. MetaMask) from disrupting the page
+        function isExtensionTrace(str) {
+          if (!str || typeof str !== 'string') return false;
+          return (
+            str.indexOf('chrome-extension://') !== -1 ||
+            str.indexOf('moz-extension://') !== -1 ||
+            str.indexOf('safari-extension://') !== -1 ||
+            str.indexOf('safari-web-extension://') !== -1 ||
+            str.indexOf('edge-extension://') !== -1
+          );
+        }
         window.addEventListener(
           'error',
           function (event) {
             var src = (event && event.filename) || '';
             var stack = (event && event.error && event.error.stack) || '';
-            if (
-              src.indexOf('chrome-extension://') === 0 ||
-              src.indexOf('moz-extension://') === 0 ||
-              stack.indexOf('chrome-extension://') !== -1 ||
-              stack.indexOf('moz-extension://') !== -1
-            ) {
+            var msg = (event && event.message) || '';
+            if (isExtensionTrace(src) || isExtensionTrace(stack) || msg.indexOf('Failed to connect to MetaMask') !== -1) {
+              event.preventDefault();
+              event.stopImmediatePropagation();
+            }
+          },
+          true
+        );
+        window.addEventListener(
+          'unhandledrejection',
+          function (event) {
+            var reason = event && event.reason;
+            var stack = (reason && reason.stack) || '';
+            var msg = (reason && reason.message) || (typeof reason === 'string' ? reason : '');
+            if (isExtensionTrace(stack) || msg.indexOf('Failed to connect to MetaMask') !== -1) {
               event.preventDefault();
               event.stopImmediatePropagation();
             }

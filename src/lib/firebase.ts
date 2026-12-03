@@ -33,48 +33,23 @@ import firebaseAppletConfig from '../../firebase-applet-config.json';
  */
 const viteEnv = (import.meta.env ?? {}) as Record<string, string | undefined>;
 
-const REQUIRED_FIREBASE_ENV_KEYS = [
-  'VITE_FIREBASE_API_KEY',
-  'VITE_FIREBASE_AUTH_DOMAIN',
-  'VITE_FIREBASE_PROJECT_ID',
-  'VITE_FIREBASE_STORAGE_BUCKET',
-  'VITE_FIREBASE_MESSAGING_SENDER_ID',
-  'VITE_FIREBASE_APP_ID',
-] as const;
-
-const missingFirebaseEnvKeys = REQUIRED_FIREBASE_ENV_KEYS.filter(
-  (key) => !(viteEnv[key] || '').trim()
-);
-const configuredAdminUid = (viteEnv.VITE_ADMIN_UID || '').trim();
-
-if (typeof window !== 'undefined') {
-  if (missingFirebaseEnvKeys.length > 0 && !firebaseAppletConfig?.apiKey) {
-    console.warn(
-      `[Street ThreadX][Firebase] Missing environment variable(s): ${missingFirebaseEnvKeys.join(
-        ', '
-      )}. Set them in .env (local) or Cloudflare Pages -> Settings -> Environment variables. Running in safe fallback mode.`
-    );
-  } else if (missingFirebaseEnvKeys.length > 0) {
-    console.warn(
-      `[Street ThreadX][Firebase] Using firebase-applet-config.json fallback because Vite env var(s) are unset: ${missingFirebaseEnvKeys.join(
-        ', '
-      )}.`
-    );
-  }
-
-  if (!configuredAdminUid) {
-    console.warn(
-      '[Street ThreadX][Auth] VITE_ADMIN_UID is not set. Set VITE_ADMIN_UID in .env (and Cloudflare Pages) to lock Admin Dashboard & Firestore Rules to your Firebase Auth UID.'
-    );
-  }
-}
-
 const firebaseConfig = {
-  apiKey: (viteEnv.VITE_FIREBASE_API_KEY || '').trim() || firebaseAppletConfig?.apiKey || 'demo-api-key',
-  authDomain: (viteEnv.VITE_FIREBASE_AUTH_DOMAIN || '').trim() || firebaseAppletConfig?.authDomain || 'localhost',
-  projectId: (viteEnv.VITE_FIREBASE_PROJECT_ID || '').trim() || firebaseAppletConfig?.projectId || 'street-threadx',
+  apiKey:
+    (viteEnv.VITE_FIREBASE_API_KEY || '').trim() ||
+    firebaseAppletConfig?.apiKey ||
+    'demo-api-key',
+  authDomain:
+    (viteEnv.VITE_FIREBASE_AUTH_DOMAIN || '').trim() ||
+    firebaseAppletConfig?.authDomain ||
+    'localhost',
+  projectId:
+    (viteEnv.VITE_FIREBASE_PROJECT_ID || '').trim() ||
+    firebaseAppletConfig?.projectId ||
+    'street-threadx',
   storageBucket:
-    (viteEnv.VITE_FIREBASE_STORAGE_BUCKET || '').trim() || firebaseAppletConfig?.storageBucket || '',
+    (viteEnv.VITE_FIREBASE_STORAGE_BUCKET || '').trim() ||
+    firebaseAppletConfig?.storageBucket ||
+    '',
   messagingSenderId:
     (viteEnv.VITE_FIREBASE_MESSAGING_SENDER_ID || '').trim() ||
     firebaseAppletConfig?.messagingSenderId ||
@@ -83,14 +58,19 @@ const firebaseConfig = {
     (viteEnv.VITE_FIREBASE_APP_ID || '').trim() ||
     firebaseAppletConfig?.appId ||
     '1:000000000000:web:000000000000',
+  firestoreDatabaseId:
+    (viteEnv.VITE_FIREBASE_DATABASE_ID || '').trim() ||
+    firebaseAppletConfig?.firestoreDatabaseId ||
+    '(default)',
 };
 
 /**
- * Verifies whether a signed-in Firebase user matches the configured `VITE_ADMIN_UID`.
+ * Non-throwing Admin UID check: returns true when `VITE_ADMIN_UID` is configured
+ * and matches the signed-in user's UID; returns false cleanly when unset in preview.
  */
 export function isAdminUser(user: User | null): boolean {
   const adminUid = (viteEnv.VITE_ADMIN_UID || '').trim();
-  return user !== null && !user.isAnonymous && Boolean(adminUid) && user.uid === adminUid;
+  return Boolean(user && !user.isAnonymous && adminUid && user.uid === adminUid);
 }
 
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
@@ -117,8 +97,56 @@ export function isEmbeddedIframe(): boolean {
   }
 }
 
+export const AUTHORIZED_APP_DOMAINS = [
+  'localhost',
+  '127.0.0.1',
+  'street-threadx-v2.talukderbiplob498.workers.dev',
+  'streetthreadx.store',
+  'www.streetthreadx.store',
+] as const;
+
+const AUTHORIZED_DOMAIN_SUFFIXES = [
+  '.workers.dev',
+  '.pages.dev',
+  '.firebaseapp.com',
+  '.web.app',
+  '.run.app',
+] as const;
+
+/**
+ * Checks whether the active hostname is a recognized Street ThreadX storefront,
+ * Cloudflare Workers/Pages deployment, Firebase authDomain, or localhost origin.
+ */
+export function isAuthorizedAppDomain(hostname?: string): boolean {
+  const host = (
+    hostname ?? (typeof window !== 'undefined' ? window.location.hostname : '')
+  )
+    .trim()
+    .toLowerCase();
+
+  if (!host) return true;
+  if ((AUTHORIZED_APP_DOMAINS as readonly string[]).includes(host)) return true;
+  if (firebaseConfig.authDomain && host === firebaseConfig.authDomain.toLowerCase()) return true;
+  return AUTHORIZED_DOMAIN_SUFFIXES.some((suffix) => host.endsWith(suffix));
+}
+
 export const AUTH_REDIRECT_CONTEXT_KEY = 'stx_auth_redirect_context';
 export type AuthRedirectContext = 'checkout' | 'customer_login' | 'admin_login' | 'general';
+
+function hasPendingRedirectContext(): boolean {
+  try {
+    const raw = sessionStorage.getItem(AUTH_REDIRECT_CONTEXT_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { timestamp?: number };
+    if (parsed.timestamp && Date.now() - parsed.timestamp > 10 * 60 * 1000) {
+      sessionStorage.removeItem(AUTH_REDIRECT_CONTEXT_KEY);
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function saveRedirectContext(context: AuthRedirectContext) {
   try {
@@ -189,8 +217,8 @@ export function getFriendlyAuthError(error: any): {
     case 'auth/unauthorized-domain':
       return {
         code,
-        title: 'Domain Not Yet Authorized for Sign-In',
-        message: `Google/Email sign-in is not yet authorized on "${hostname}". Store admin: add "${hostname}" in Firebase Console → Authentication → Settings → Authorized domains. Shoppers can still place orders instantly with Guest Checkout.`,
+        title: 'Sign-In Domain Pending Authorization',
+        message: `Firebase Auth has not authorized "${hostname}" yet. Add "${hostname}" in Firebase Console → Authentication → Settings → Authorized domains, or continue with Guest Checkout.`,
         canContinueAsGuest: true,
       };
     case 'auth/popup-blocked':
@@ -339,13 +367,19 @@ export const completeRedirectSignIn = async (): Promise<{
   context: AuthRedirectContext | null;
   error?: ReturnType<typeof getFriendlyAuthError>;
 }> => {
+  // Never invoke getRedirectResult() on a cold page visit when no redirect sign-in was started,
+  // preventing spurious auth/unauthorized-domain alerts before the user even tries to log in.
+  if (!hasPendingRedirectContext()) {
+    return { user: null, context: null };
+  }
+
   try {
     const result = await getRedirectResult(auth, browserPopupRedirectResolver);
+    const context = consumeRedirectContext();
     if (result?.user) {
-      const context = consumeRedirectContext();
       return { user: result.user, context };
     }
-    return { user: null, context: null };
+    return { user: null, context };
   } catch (error: any) {
     const context = consumeRedirectContext();
     return {

@@ -10,6 +10,7 @@ interface LazyImageProps extends Omit<React.ImgHTMLAttributes<HTMLImageElement>,
   rootMargin?: string;
   threshold?: number | number[];
   eager?: boolean;
+  keepPreviousOnSrcChange?: boolean;
 }
 
 export const LazyImage: React.FC<LazyImageProps> = ({
@@ -22,6 +23,7 @@ export const LazyImage: React.FC<LazyImageProps> = ({
   rootMargin = '200px 0px',
   threshold = 0.01,
   eager = false,
+  keepPreviousOnSrcChange = false,
   onLoad,
   onError,
   referrerPolicy = 'no-referrer',
@@ -48,8 +50,10 @@ export const LazyImage: React.FC<LazyImageProps> = ({
     setActiveSrc(nextSrc);
     setTriedFallback(!src && !!fallbackSrc);
     setHasError(!nextSrc);
-    setIsLoaded(false);
-  }, [src, fallbackSrc]);
+    if (!keepPreviousOnSrcChange) {
+      setIsLoaded(false);
+    }
+  }, [src, fallbackSrc, keepPreviousOnSrcChange]);
 
   useEffect(() => {
     if (eager || inView) return;

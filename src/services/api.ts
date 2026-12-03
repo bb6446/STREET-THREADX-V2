@@ -8,6 +8,7 @@ import { MOCK_PRODUCTS } from '../../constants';
 import { DiscountCode, Order, Product, Review } from '../../types';
 import { normalizeBdPhone } from '../../utils/guestOrderStorage';
 import { getAuthIdToken } from '../lib/firebase';
+import { EDITORIAL_ASSETS } from '../assets/editorialAssets';
 import {
   StoreConfig,
   DEFAULT_STORE_CONFIG,
@@ -176,7 +177,7 @@ export function d1ProductToProduct(row: ApiProduct): Product {
     images:
       Array.isArray(row.images) && row.images.length > 0
         ? row.images
-        : ['/src/assets/images/hero_blush_model_1795415099897.jpg'],
+        : [EDITORIAL_ASSETS.heroModel],
     stock: Number(row.stock) || 0,
     sizes: Array.isArray(row.sizes) && row.sizes.length > 0 ? row.sizes : ['M', 'L', 'XL'],
     colors: ['Jet Black'],

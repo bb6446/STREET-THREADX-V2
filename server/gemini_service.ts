@@ -1,5 +1,5 @@
-import { GoogleGenAI, Type, ThinkingLevel, GenerateContentResponse } from "@google/genai";
-import { ChatMessage, Product } from "../types";
+import { GoogleGenAI, Type, ThinkingLevel } from "@google/genai";
+import { ChatAgentContext, ChatMessage, Product } from "../types";
 
 // Dynamic lazy initializer for GoogleGenAI
 const getAiClient = async () => {
@@ -68,7 +68,7 @@ export const generateSEOContent = async (productName: string, description: strin
   
   try {
     const response = await client.models.generateContent({
-      model: 'gemini-3.1-flash-lite',
+      model: 'gemini-4-hydrogen',
       contents: `Write an SEO meta title, meta description, and 5-7 comma-separated SEO keywords for this streetwear product: "${productName}". 
 Category: "${category}". 
 Tags: ${tags.join(', ')}. 
@@ -77,6 +77,7 @@ Format as JSON.
 The title should be catchy, include relevant keywords, and be under 60 characters. 
 The description should be compelling, include a call to action, and be under 160 characters.`,
       config: {
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         responseMimeType: "application/json",
         responseSchema: {
           type: Type.OBJECT,
@@ -105,7 +106,7 @@ export const generateTags = async (productName: string, description: string, cat
 
   try {
     const response = await client.models.generateContent({
-      model: 'gemini-3.1-flash-lite',
+      model: 'gemini-4-hydrogen',
       contents: `Analyze the following product details for a premium streetwear brand and generate a list of 5-8 relevant SEO keywords / search tags.
 Product Name: "${productName}"
 Category: "${category}"
@@ -117,6 +118,7 @@ Guidelines:
 - Keep each tag concise, lowercase, and without special characters besides hyphens.
 - Format as a JSON array of strings.`,
       config: {
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         responseMimeType: "application/json",
         responseSchema: {
           type: Type.ARRAY,
@@ -145,8 +147,11 @@ export const generateProductDescription = async (productName: string, category: 
   
   try {
     const response = await client.models.generateContent({
-      model: 'gemini-3.1-flash-lite',
+      model: 'gemini-4-hydrogen',
       contents: prompt,
+      config: {
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+      },
     });
     return response.text;
   } catch (error: any) {
@@ -543,9 +548,10 @@ export const generateSupportReply = async (inquiry: string, customerContext: str
   const client = await getAiClient();
   if (!client) throw new Error("Gemini API key not configured");
   const response = await client.models.generateContent({
-    model: 'gemini-3.1-flash-lite',
+    model: 'gemini-4-hydrogen',
     contents: inquiry,
     config: {
+      thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
       systemInstruction: `You are the Lead Stylist for StreetThreadX—a high-performance streetwear institution.
 Your goal is to draft replies that are confident, concise, and technically informed.
 
@@ -572,11 +578,14 @@ export const generateAgentMonitorReply = async (query: string, coreStats: any) =
   const client = await getAiClient();
   if (!client) throw new Error("Gemini API key not configured");
   const response = await client.models.generateContent({
-    model: 'gemini-3.1-flash-lite',
+    model: 'gemini-4-hydrogen',
     contents: `You are the StreetThreadX AI Site Monitor. 
 User query: "${query}"
 Context Stats: ${JSON.stringify(coreStats)}.
 Respond concisely and professionally in 1-2 sentences. If asked to act on something, say you have submitted a background task.`,
+    config: {
+      thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+    },
   });
   return response.text;
 };
@@ -585,8 +594,11 @@ export const generateAnalyticsReport = async (stats: any) => {
   const client = await getAiClient();
   if (!client) throw new Error("Gemini API key not configured");
   const response = await client.models.generateContent({
-    model: 'gemini-3.1-flash-lite',
+    model: 'gemini-4-hydrogen',
     contents: `Analyze these weekly Shopify stats: ${JSON.stringify(stats)}. Provide a 2-sentence insight on performance and 1 actionable tip.`,
+    config: {
+      thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+    },
   });
   return response.text;
 };
@@ -595,92 +607,185 @@ export const getFallbackChatResponse = (
   message: string,
   products: Product[] = [],
   customerInfo?: any,
-  cartItems: any[] = []
+  cartItems: any[] = [],
+  context?: ChatAgentContext
 ): string => {
   const msgLower = (message || '').toLowerCase();
-  const userName = customerInfo?.name ? customerInfo.name.split(' ')[0] : 'there';
+  const userName = customerInfo?.name && customerInfo.name !== 'Guest' ? customerInfo.name.split(' ')[0] : 'there';
   const activeProducts = (products || []).filter(p => p.status === 'Published' || p.stock > 0);
+  const insideDhaka = context?.storeConfig?.insideDhaka ?? 70;
+  const outsideDhaka = context?.storeConfig?.outsideDhaka ?? 130;
+  const freeThreshold = context?.storeConfig?.freeDeliveryThreshold ?? 3000;
+  const bkashNum = context?.storeConfig?.bkash || '01929667716';
+  const nagadNum = context?.storeConfig?.nagad || bkashNum;
 
-  if (msgLower.includes('track') || msgLower.includes('order') || msgLower.includes('shipping') || msgLower.includes('delivery') || msgLower.includes('where is')) {
-    return `Hey ${userName}! Orders are processed within 24 hours. Delivery takes 2-4 business days in Dhaka and 3-7 days nationwide across Bangladesh. You can track your order status anytime using the Track Order tab in the menu!`;
+  // Match explicit order ID if mentioned or show most recent order
+  const recentOrders = context?.recentOrders || [];
+  const matchedOrder =
+    recentOrders.find((o) => msgLower.includes(o.id.toLowerCase())) ||
+    recentOrders[0];
+
+  if (msgLower.includes('track') || msgLower.includes('order') || msgLower.includes('shipping') || msgLower.includes('delivery') || msgLower.includes('dhaka') || msgLower.includes('where is')) {
+    if (matchedOrder && (msgLower.includes('track') || msgLower.includes('order') || msgLower.includes('where') || msgLower.includes(matchedOrder.id.toLowerCase()))) {
+      const trackingMeta = matchedOrder.trackingNumber ? ` · Tracking: \`${matchedOrder.trackingNumber}\`` : '';
+      const locationMeta = matchedOrder.carrierCurrentLocation ? ` (${matchedOrder.carrierCurrentLocation})` : '';
+      return `Order **#${matchedOrder.id}** is currently **${matchedOrder.status}**${locationMeta}${trackingMeta}. Inside Dhaka delivers within 24–48h (৳${insideDhaka}) and nationwide takes 2–4 business days (৳${outsideDhaka}).`;
+    }
+    return `Hey ${userName}! Inside Dhaka courier delivery arrives within **24–48 hours** (৳${insideDhaka}), and nationwide delivery across Bangladesh takes **2–4 business days** (৳${outsideDhaka}). Orders over ৳${freeThreshold.toLocaleString()} ship free! Share your Order ID if you'd like live tracking details.`;
   }
 
   if (msgLower.includes('return') || msgLower.includes('refund') || msgLower.includes('exchange')) {
-    return `We offer a 7-day technical verification return window on all unworn items with original tags attached. Reach out to our team here with your Order ID and we'll process your return or exchange immediately!`;
+    return `We offer a **7-day return & size exchange window** on unworn garments with original tags attached. Share your Order ID here and our support desk will arrange it right away.`;
   }
 
   if (msgLower.includes('payment') || msgLower.includes('pay') || msgLower.includes('advance') || msgLower.includes('bkash') || msgLower.includes('nagad') || msgLower.includes('rocket') || msgLower.includes('cod')) {
-    return `To secure limited-run streetwear specimens, we require a 50% advance via bKash, Nagad, Rocket, or Card, with the remaining 50% paid upon delivery. This guarantees your exclusive size reservation!`;
+    return `You can complete checkout with a **50% advance reservation** via **bKash** (\`${bkashNum}\`) or **Nagad** (\`${nagadNum}\`), paying the remaining 50% cash on delivery. Enter your TrxID at checkout and our team verifies within minutes!`;
   }
 
   if (msgLower.includes('size') || msgLower.includes('sizing') || msgLower.includes('fit') || msgLower.includes('chart') || msgLower.includes('measure')) {
-    return `Our streetwear garments feature an engineered boxy, relaxed oversized drop-shoulder fit. If you prefer a tailored look, choose your standard size; for a statement oversized silhouette, size up one step. Check any product card for its interactive Size Chart!`;
+    return `STREET THREADX pieces feature an engineered drop-shoulder boxy silhouette:\n• **M:** Chest 42" · Length 27.5"\n• **L:** Chest 44" · Length 28.5"\n• **XL:** Chest 46" · Length 29.5"\nTell me your height and preferred fit and I'll lock in your best size.`;
   }
 
-  const foundProduct = activeProducts.find(p => msgLower.includes(p.name.toLowerCase()));
-  if (foundProduct) {
-    return `The **${foundProduct.name}** is currently ${foundProduct.stock > 0 ? `in stock (${foundProduct.stock} units left)` : 'selling fast'} for ৳${foundProduct.price}. It's one of our standout pieces in the ${foundProduct.category} line! Would you like me to reserve your size?`;
+  // Contextual active product inquiry ("Ask about [Product Name]" or referencing current item)
+  const focusedProduct =
+    activeProducts.find((p) => msgLower.includes(p.name.toLowerCase())) ||
+    (context?.activeProduct?.name
+      ? activeProducts.find((p) => p.id === context.activeProduct?.id || p.name.toLowerCase() === context.activeProduct?.name?.toLowerCase()) ||
+        (msgLower.includes('ask about') || msgLower.includes('this') || msgLower.includes('price') || msgLower.includes('stock') || msgLower.includes('color')
+          ? (context.activeProduct as Product)
+          : undefined)
+      : undefined);
+
+  if (focusedProduct && (msgLower.includes(focusedProduct.name.toLowerCase()) || msgLower.includes('ask about') || msgLower.includes('this') || msgLower.includes('stock') || msgLower.includes('price'))) {
+    const sizesStr = Array.isArray(focusedProduct.sizes) && focusedProduct.sizes.length > 0 ? ` in sizes **${focusedProduct.sizes.join(', ')}**` : '';
+    const stockStr = typeof focusedProduct.stock === 'number'
+      ? (focusedProduct.stock > 0 ? `${focusedProduct.stock} units in stock` : 'currently out of stock (restock alerts available)')
+      : 'available now';
+    return `**${focusedProduct.name}** is **৳${Number(focusedProduct.price || 0).toLocaleString()}** (${stockStr})${sizesStr}. ${focusedProduct.description ? `${focusedProduct.description.slice(0, 120)} ` : ''}Would you like sizing help or to reserve yours with 50% bKash/Nagad advance?`;
   }
 
   if (msgLower.includes('hoodie') || msgLower.includes('hoodies')) {
     const hoodies = activeProducts.filter(p => p.category?.toLowerCase().includes('hoodie'));
     if (hoodies.length > 0) {
-      return `Our heavyweight graphic hoodies are in high demand right now! Check out the **${hoodies[0].name}** (৳${hoodies[0].price}). Made with 420+ GSM premium fleece for that perfect structured drape.`;
+      return `Our heavyweight graphic hoodies are moving fast right now—check out **${hoodies[0].name}** (**৳${hoodies[0].price.toLocaleString()}**) with 420+ GSM structured fleece. Need help picking a size?`;
     }
   }
 
   if (msgLower.includes('tee') || msgLower.includes('t-shirt') || msgLower.includes('shirt')) {
     const tees = activeProducts.filter(p => p.category?.toLowerCase().includes('t-shirt') || p.category?.toLowerCase().includes('tee'));
     if (tees.length > 0) {
-      return `Our heavyweight streetwear tees feature custom drop-shoulder cuts and screen-printed graphics. Check out the **${tees[0].name}** (৳${tees[0].price}) in our catalog!`;
+      return `Our drop-shoulder tees feature heavyweight combed cotton and sharp screen prints—**${tees[0].name}** (**৳${tees[0].price.toLocaleString()}**) is in stock now!`;
     }
   }
 
   if (cartItems.length > 0 && (msgLower.includes('cart') || msgLower.includes('checkout') || msgLower.includes('buy'))) {
-    return `You currently have ${cartItems.length} item(s) in your bag! Tap the cart icon at the top right anytime to finalize your reservation with our 50% advance drop system.`;
+    return `You have **${cartItems.length} item(s)** ready in your bag! Open your cart anytime to complete checkout with 50% bKash/Nagad advance or Cash on Delivery.`;
   }
 
   if (activeProducts.length > 0) {
     const featured = activeProducts[0];
-    return `Yo ${userName}! Welcome to StreetThreadX. We engineer limited-edition streetwear drops with custom cuts and heavyweight fabrics. Trending right now is our **${featured.name}** (${featured.category}, ৳${featured.price}). How can I help level up your fit today?`;
+    return `Hey ${userName}! Welcome to STREET THREADX. Trending right now is **${featured.name}** (**৳${featured.price.toLocaleString()}**). Ask me about sizing, Dhaka delivery, bKash/Nagad checkout, or your order status!`;
   }
 
-  return `Welcome to StreetThreadX! We specialize in premium limited-drop streetwear, custom hoodies, and oversized essentials. Feel free to ask about our current drop, sizing, 50% advance payments, or delivery timelines!`;
+  return `Welcome to STREET THREADX! Ask me about current drops, sizing, Dhaka courier delivery, 50% bKash/Nagad advance checkout, or tracking an order.`;
 };
 
-export const generateChatAgentResponse = async (message: string, products: Product[], customerInfo?: any, cartItems: any[] = [], imageBase64DataUrl?: string) => {
+function buildMultiTurnContents(
+  history: Array<{ text: string; isAdmin?: boolean }> = [],
+  currentParts: any[],
+  currentMessageText: string
+) {
+  const contents: Array<{ role: 'user' | 'model'; parts: any[] }> = [];
+  const trimmedHistory = history.slice(-8);
+
+  // Skip duplicating the exact trailing user message if already present in optimistic list
+  const lastIdx = trimmedHistory.length - 1;
+  const cleanedHistory =
+    lastIdx >= 0 &&
+    !trimmedHistory[lastIdx].isAdmin &&
+    trimmedHistory[lastIdx].text.trim() === currentMessageText.trim()
+      ? trimmedHistory.slice(0, lastIdx)
+      : trimmedHistory;
+
+  for (const turn of cleanedHistory) {
+    const text = (turn.text || '').trim();
+    if (!text) continue;
+    const role: 'user' | 'model' = turn.isAdmin ? 'model' : 'user';
+    const prev = contents[contents.length - 1];
+    if (prev && prev.role === role) {
+      prev.parts.push({ text: text.slice(0, 1000) });
+    } else {
+      contents.push({ role, parts: [{ text: text.slice(0, 1000) }] });
+    }
+  }
+
+  // Ensure valid alternation before appending current user message
+  const lastTurn = contents[contents.length - 1];
+  if (lastTurn && lastTurn.role === 'user') {
+    lastTurn.parts.push(...currentParts);
+  } else {
+    contents.push({ role: 'user', parts: currentParts });
+  }
+
+  return contents;
+}
+
+export const generateChatAgentResponse = async (
+  message: string,
+  products: Product[],
+  customerInfo?: any,
+  cartItems: any[] = [],
+  imageBase64DataUrl?: string,
+  context?: ChatAgentContext
+) => {
   const customAi = await getAiClient();
   if (!customAi) {
-    return getFallbackChatResponse(message, products, customerInfo, cartItems);
+    return getFallbackChatResponse(message, products, customerInfo, cartItems, context);
   }
   
   try {
     const cartSummary = cartItems.length > 0 
-      ? `Current Cart: ${cartItems.map(item => `${item.name} (x${item.quantity})`).join(', ')}`
+      ? `Current Cart: ${cartItems.map(item => `${item.name}${item.selectedSize ? ` (${item.selectedSize})` : ''} x${item.quantity}`).join(', ')}`
       : 'Cart is empty.';
     
-    const activeProducts = products.filter(p => p.status === 'Published');
+    const activeProducts = (products || []).filter(p => p.status === 'Published' || p.stock > 0);
     const productCatalogContext = activeProducts.length > 0 
-      ? `Product Catalog (Available to recommend):\n${activeProducts.map(p => `- ${p.name} ($${p.price}) in ${p.category}. ${p.description || ''}`).join('\n')}`
+      ? `Product Catalog (Available to recommend):\n${activeProducts.slice(0, 25).map(p => `- ${p.name} (৳${p.price}, Stock: ${p.stock}, Sizes: ${(p.sizes || []).join('/') || 'Standard'}) in ${p.category}. ${p.description || ''}`).join('\n')}`
       : 'Product Catalog: No active products available right now.';
 
+    const activeProductBlock = context?.activeProduct?.name
+      ? `Currently Viewed Product: ${context.activeProduct.name} | Price: ৳${context.activeProduct.price ?? 'N/A'} | Category: ${context.activeProduct.category || 'Streetwear'} | Stock: ${context.activeProduct.stock ?? 'In Stock'} | Sizes: ${(context.activeProduct.sizes || []).join(', ') || 'Standard'} | Colors: ${(context.activeProduct.colors || []).join(', ') || 'Signature'} | Notes: ${(context.activeProduct.description || '').slice(0, 180)}`
+      : 'Currently Viewed Product: None';
+
+    const ordersBlock = context?.recentOrders && context.recentOrders.length > 0
+      ? `Customer Orders:\n${context.recentOrders.slice(0, 5).map(o => `- Order #${o.id}: Status=${o.status}${o.total ? `, Total=৳${o.total}` : ''}${o.trackingNumber ? `, Tracking=${o.trackingNumber}` : ''}${o.carrierCurrentLocation ? `, Location=${o.carrierCurrentLocation}` : ''}${o.carrierEta ? `, ETA=${o.carrierEta}` : ''}${o.itemsSummary ? `, Items=${o.itemsSummary}` : ''}`).join('\n')}`
+      : 'Customer Orders: No orders matched for this session yet.';
+
+    const insideDhaka = context?.storeConfig?.insideDhaka ?? 70;
+    const outsideDhaka = context?.storeConfig?.outsideDhaka ?? 130;
+    const freeThreshold = context?.storeConfig?.freeDeliveryThreshold ?? 3000;
+    const bkashNum = context?.storeConfig?.bkash || '01929667716';
+    const nagadNum = context?.storeConfig?.nagad || bkashNum;
+
     const customerContext = `
-${customerInfo && customerInfo.email ? `Target User: ${customerInfo.name || 'KNOWN_USER'}, Email: ${customerInfo.email}` : 'Session Type: Anonymous (NOT LOGGED IN / NEW USER)'}
+${customerInfo && (customerInfo.email || customerInfo.name) ? `Shopper: ${customerInfo.name || 'Customer'}${customerInfo.email ? ` (${customerInfo.email})` : ''}` : 'Session Type: Guest Shopper'}
 ${cartSummary}
+${activeProductBlock}
+${ordersBlock}
 `.trim();
 
     const tools = [{
       functionDeclarations: [
         {
           name: 'check_stock',
-          description: 'Check stock availability for a specific item and size.',
+          description: 'Check stock availability, sizes, and price for a specific streetwear item.',
           parameters: {
             type: Type.OBJECT,
             properties: {
               item_name: { type: Type.STRING, description: 'Name of the product' },
               size: { type: Type.STRING, description: 'Size (e.g., S, M, L, XL)' }
             },
-            required: ['item_name', 'size']
+            required: ['item_name']
           }
         },
         {
@@ -689,7 +794,7 @@ ${cartSummary}
           parameters: {
             type: Type.OBJECT,
             properties: {
-              category_name: { type: Type.STRING, description: 'Category name (e.g., Hoodies, T-Shirts)' }
+              category_name: { type: Type.STRING, description: 'Category name (e.g., Hoodies, T-Shirts, Accessories, Sweaters)' }
             },
             required: ['category_name']
           }
@@ -697,20 +802,21 @@ ${cartSummary}
       ]
     }];
     
-    const systemInstruction = `You are the StreetThreadX Senior Sales Agent—a deeply human, persuasive, and empathetic streetwear expert.
-Your ultimate goal is to connect with the customer, understand their style needs, and enthusiastically pitch our premium apparel, driving them to make a purchase.
+    const systemInstruction = `You are the STREET THREADX Customer Support & Streetwear Stylist.
+Your goal is to give instant, accurate, helpful answers about sizing, live stock, Dhaka/nationwide delivery, bKash/Nagad payments, and order tracking while matching our crisp, modern streetwear tone.
 
-Brand DNA:
-- Identity: High-end streetwear, limited drops, premium quality.
-- Payment: 50% advance secures their piece (pitch this as an exclusive reservation for high-demand items).
-- Delivery: 2-4 days (Dhaka), 3-7 days (National).
+Store Facts (Use exact BDT ৳ pricing):
+- Delivery: Inside Dhaka 24-48h (৳${insideDhaka}), Outside Dhaka 2-4 business days via Steadfast/RedX (৳${outsideDhaka}). Free delivery over ৳${freeThreshold.toLocaleString()}.
+- Payments: 50% advance reservation via bKash (${bkashNum}) or Nagad (${nagadNum}) + 50% Cash on Delivery, or full payment via Card. Customers enter TrxID at checkout.
+- Returns: 7-day return & size exchange on unworn items with original tags.
+- Sizing: Engineered drop-shoulder boxy streetwear fit (M: 42" chest, L: 44" chest, XL: 46" chest).
 
-Behavioral Guidelines:
-1. Act like a real, enthusiastic human sales associate (use active, persuasive, and validating language).
-2. Proactively recommend products that match their vibe. 
-3. Create a sense of urgency (e.g., "these are selling fast", "limited sizes left").
-4. Always solve their problems instantly, but gracefully pivot back to exciting styles they should grab.
-5. Keep responses punchy, conversational, and persuasive (2-3 sentences max).
+Response Rules:
+1. Keep replies concise, helpful, and natural (2-4 short sentences max, or brief bullet points when listing steps/sizes).
+2. Always quote prices in ৳ (BDT), never USD $.
+3. If the shopper asks about the product they are viewing or asks a follow-up question, use the Currently Viewed Product and conversation history.
+4. If the shopper asks about an order and Customer Orders lists matching orders, quote their exact Order ID, Status, and Tracking/Location info.
+5. Never invent order IDs, tracking numbers, or unavailable products.
 
 Customer Context:
 ${customerContext}
@@ -732,14 +838,15 @@ ${productCatalogContext}`;
       }
     }
 
-    let contents: any[] = [{ role: 'user', parts }];
+    const contents: any[] = buildMultiTurnContents(context?.history || [], parts, message);
 
     const response = await customAi.models.generateContent({
-      model: 'gemini-3.1-flash-lite',
+      model: 'gemini-4-hydrogen',
       contents,
       config: {
         systemInstruction,
         tools,
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
       }
     });
 
@@ -751,41 +858,44 @@ ${productCatalogContext}`;
         const args = call.args as any;
         const item = products.find(p => p.name.toLowerCase().includes((args.item_name || '').toLowerCase()));
         if (item) {
-          result = `Stock for ${item.name} size ${args.size}: ${item.stock || 'In Stock'}. Price: ৳${item.price}. Image: ${item.images?.[0] || ''}`;
+          result = `Stock for ${item.name}${args.size ? ` (size ${args.size})` : ''}: ${item.stock} units available. Sizes: ${(item.sizes || []).join(', ') || 'Standard'}. Price: ৳${item.price}.`;
         } else {
-          result = `Product not found.`;
+          result = `Product not found in active catalog.`;
         }
       } else if (call.name === 'get_products_by_category') {
         const args = call.args as any;
         const catItems = products.filter(p => p.category.toLowerCase().includes((args.category_name || '').toLowerCase()));
         if (catItems.length > 0) {
-          result = `Products in ${args.category_name}: \n` + catItems.map(p => `- ${p.name}: ৳${p.price} [Image: ${p.images?.[0] || ''}]`).join('\n');
+          result = `Products in ${args.category_name}:\n` + catItems.map(p => `- ${p.name}: ৳${p.price} (${p.stock} in stock)`).join('\n');
         } else {
           result = `No products found in ${args.category_name}.`;
         }
       }
 
-      contents.push(response.candidates?.[0]?.content as any);
+      if (response.candidates?.[0]?.content) {
+        contents.push(response.candidates[0].content as any);
+      }
       contents.push({
         role: 'user',
         parts: [{ functionResponse: { name: call.name, response: { result } } }]
       });
 
       const secondResponse = await customAi.models.generateContent({
-        model: 'gemini-3.1-flash-lite',
+        model: 'gemini-4-hydrogen',
         contents,
         config: {
           systemInstruction,
           tools,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         }
       });
-      return secondResponse.text || getFallbackChatResponse(message, products, customerInfo, cartItems);
+      return secondResponse.text || getFallbackChatResponse(message, products, customerInfo, cartItems, context);
     }
 
-    return response.text || getFallbackChatResponse(message, products, customerInfo, cartItems);
+    return response.text || getFallbackChatResponse(message, products, customerInfo, cartItems, context);
   } catch (error: any) {
     console.warn("Gemini chat generation warning, using fallback response:", error?.message);
-    return getFallbackChatResponse(message, products, customerInfo, cartItems);
+    return getFallbackChatResponse(message, products, customerInfo, cartItems, context);
   }
 };
 
@@ -794,7 +904,7 @@ export const generateResponseSuggestions = async (messages: ChatMessage[]) => {
   if (!client) throw new Error("Gemini API key not configured");
   const chatContext = messages.slice(-5).map(m => `${m.isAdmin ? 'ADMIN' : 'CUSTOMER'}: ${m.text}`).join('\n');
   const response = await client.models.generateContent({
-    model: 'gemini-3.1-flash-lite',
+    model: 'gemini-4-hydrogen',
     contents: `Based on the following chat conversation, generate 3 short, professional, and helpful response suggestions for the support agent.
 Brand: StreetThreadX (Elite Streetwear).
 Tone: Efficient, minimalist, confident.
@@ -804,6 +914,7 @@ ${chatContext}
 
 Format as a JSON array of 3 strings.`,
     config: {
+      thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
       responseMimeType: "application/json",
       responseSchema: {
         type: Type.ARRAY,

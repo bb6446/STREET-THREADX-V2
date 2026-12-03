@@ -405,14 +405,39 @@ export interface DiscountCode {
   isActive: boolean;
 }
 
+export type ChatMessageStatus = 'sending' | 'sent' | 'failed';
+
+export type FirestoreTimestampLike =
+  | string
+  | number
+  | Date
+  | {
+      toMillis?: () => number;
+      toDate?: () => Date;
+      seconds?: number;
+      nanoseconds?: number;
+    };
+
+export interface QuickReplyOption {
+  id: string;
+  label: string;
+  prompt: string;
+  kind?: 'default' | 'product';
+}
+
 export interface ChatMessage {
   id: string;
+  clientMsgId?: string;
+  serverId?: string;
   senderId: string;
   senderName: string;
   text: string;
   image?: string;
   timestamp: string;
+  createdAt?: FirestoreTimestampLike;
   isAdmin: boolean;
+  status?: ChatMessageStatus;
+  errorMessage?: string;
 }
 
 export interface ChatSession {
@@ -426,9 +451,55 @@ export interface ChatSession {
   status: 'ACTIVE' | 'CLOSED';
   isPresenceActive?: boolean;
   lastPresenceUpdate?: string;
+  lastReadAt?: FirestoreTimestampLike;
   rating?: number;
   feedbackText?: string;
   ratedAt?: string;
+}
+
+export interface ChatHistoryTurn {
+  text: string;
+  isAdmin?: boolean;
+  timestamp?: string;
+}
+
+export interface ChatActiveProductContext {
+  id?: string;
+  name?: string;
+  title?: string;
+  slug?: string;
+  price?: number;
+  category?: string;
+  stock?: number;
+  sizes?: string[];
+  colors?: string[];
+  description?: string;
+}
+
+export interface ChatOrderContext {
+  id: string;
+  status: string;
+  total?: number;
+  trackingNumber?: string;
+  carrierCurrentLocation?: string;
+  carrierEta?: string;
+  itemsSummary?: string;
+}
+
+export interface ChatStoreConfigContext {
+  insideDhaka?: number;
+  outsideDhaka?: number;
+  freeDeliveryThreshold?: number;
+  bkash?: string;
+  nagad?: string;
+  rocket?: string;
+}
+
+export interface ChatAgentContext {
+  history?: ChatHistoryTurn[];
+  activeProduct?: ChatActiveProductContext | null;
+  recentOrders?: ChatOrderContext[];
+  storeConfig?: ChatStoreConfigContext;
 }
 
 export interface NewsletterSubscription {
@@ -473,3 +544,12 @@ export interface RestockAlert {
   restockedQty?: number;
 }
 
+export type LookbookCategory = 'T-Shirts' | 'Hoodies';
+
+export interface LookbookTrackConfig {
+  category: LookbookCategory;
+  candidateUrls: string[];
+  posterSrc: string;
+  featuredProduct: Product | null;
+  cycleClips?: boolean;
+}

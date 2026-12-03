@@ -686,12 +686,25 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
                 )}
 
                 {authBannerError && (
-                  <div className="p-3 bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/30 text-amber-900 dark:text-amber-300 text-xs flex items-start gap-2">
-                    <AlertTriangle size={15} className="shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-semibold">{authBannerError.title}</p>
-                      <p className="mt-0.5 opacity-90">{authBannerError.message}</p>
+                  <div
+                    role="alert"
+                    className="p-3 bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/30 text-amber-900 dark:text-amber-300 text-xs flex items-start justify-between gap-2"
+                  >
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle size={15} className="shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-semibold">{authBannerError.title}</p>
+                        <p className="mt-0.5 opacity-90">{authBannerError.message}</p>
+                      </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => setAuthBannerError(null)}
+                      aria-label="Dismiss alert"
+                      className="shrink-0 text-amber-700 dark:text-amber-300 hover:opacity-75 font-bold leading-none px-1 cursor-pointer"
+                    >
+                      ×
+                    </button>
                   </div>
                 )}
               </div>

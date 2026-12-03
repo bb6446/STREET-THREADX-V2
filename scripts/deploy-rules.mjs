@@ -22,7 +22,18 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 
 const RULES_PATH = path.join(ROOT_DIR, 'firestore.rules');
 const FIREBASERC_PATH = path.join(ROOT_DIR, '.firebaserc');
+const FIREBASE_JSON_PATH = path.join(ROOT_DIR, 'firebase.json');
+const APPLET_CONFIG_PATH = path.join(ROOT_DIR, 'firebase-applet-config.json');
 const ADMIN_UID_PLACEHOLDER = '<YOUR_ADMIN_UID_HERE>';
+
+function readAppletConfig() {
+  try {
+    if (!fs.existsSync(APPLET_CONFIG_PATH)) return {};
+    return JSON.parse(fs.readFileSync(APPLET_CONFIG_PATH, 'utf8'));
+  } catch {
+    return {};
+  }
+}
 
 function parseEnvFile(filePath) {
   const vars = {};
@@ -60,13 +71,25 @@ function loadEnvironment() {
 function main() {
   const dryRun = process.argv.includes('--dry-run');
   const env = loadEnvironment();
+  const appletConfig = readAppletConfig();
 
-  const projectId = (env.VITE_FIREBASE_PROJECT_ID || env.FIREBASE_PROJECT_ID || '').trim();
+  const projectId = (
+    env.VITE_FIREBASE_PROJECT_ID ||
+    env.FIREBASE_PROJECT_ID ||
+    appletConfig.projectId ||
+    ''
+  ).trim();
+  const databaseId = (
+    env.VITE_FIREBASE_DATABASE_ID ||
+    env.FIREBASE_DATABASE_ID ||
+    appletConfig.firestoreDatabaseId ||
+    '(default)'
+  ).trim();
   const adminUid = (env.VITE_ADMIN_UID || env.ADMIN_UID || '').trim();
 
   if (!projectId) {
     console.error(
-      '\n[deploy:rules] ERROR: Missing VITE_FIREBASE_PROJECT_ID.\n' +
+      '\n[deploy:rules] ERROR: Missing VITE_FIREBASE_PROJECT_ID and firebase-applet-config.json projectId.\n' +
         'Set VITE_FIREBASE_PROJECT_ID in your .env file (or CI environment variables) and try again.\n'
     );
     process.exit(1);
@@ -101,7 +124,7 @@ function main() {
     process.exit(1);
   }
 
-  // Sync .firebaserc with VITE_FIREBASE_PROJECT_ID
+  // Sync .firebaserc with resolved projectId
   const firebasercPayload = {
     projects: {
       default: projectId,
@@ -109,11 +132,24 @@ function main() {
   };
   fs.writeFileSync(FIREBASERC_PATH, `${JSON.stringify(firebasercPayload, null, 2)}\n`, 'utf8');
 
+  // Sync firebase.json firestore.database with resolved databaseId
+  if (fs.existsSync(FIREBASE_JSON_PATH)) {
+    const firebaseJson = JSON.parse(fs.readFileSync(FIREBASE_JSON_PATH, 'utf8'));
+    firebaseJson.firestore = {
+      ...(firebaseJson.firestore || {}),
+      database: databaseId,
+      rules: 'firestore.rules',
+    };
+    fs.writeFileSync(FIREBASE_JSON_PATH, `${JSON.stringify(firebaseJson, null, 2)}\n`, 'utf8');
+  }
+
   const injectedRules = originalRules.split(ADMIN_UID_PLACEHOLDER).join(adminUid);
 
   try {
     fs.writeFileSync(RULES_PATH, injectedRules, 'utf8');
-    console.log(`[deploy:rules] Injected VITE_ADMIN_UID into firestore.rules for project "${projectId}".`);
+    console.log(
+      `[deploy:rules] Injected VITE_ADMIN_UID into firestore.rules for project "${projectId}" (database: "${databaseId}").`
+    );
 
     if (dryRun) {
       console.log('[deploy:rules] --dry-run enabled: skipping Firebase CLI deploy.');

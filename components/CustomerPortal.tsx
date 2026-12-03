@@ -7,9 +7,9 @@ import {
   signUpWithEmail,
   getFriendlyAuthError,
   isInAppBrowser,
+  firebaseConfig,
 } from '../src/lib/firebase';
 import { ConfirmationResult } from 'firebase/auth';
-import firebaseConfig from '../firebase-applet-config.json';
 
 const CustomerPortal: React.FC<{
   onLoginSuccess: (user: {email: string, name: string}) => void;
@@ -232,8 +232,19 @@ const CustomerPortal: React.FC<{
             </div>
 
             {error && (
-              <div className="bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 p-3.5 text-rose-700 dark:text-rose-400 text-xs font-medium text-left leading-relaxed">
-                {error}
+              <div
+                role="alert"
+                className="bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 p-3.5 text-rose-700 dark:text-rose-400 text-xs font-medium text-left leading-relaxed flex items-start justify-between gap-3"
+              >
+                <span>{error}</span>
+                <button
+                  type="button"
+                  onClick={() => setError('')}
+                  aria-label="Dismiss alert"
+                  className="shrink-0 text-rose-500 hover:text-rose-800 dark:hover:text-rose-200 font-bold leading-none px-1 cursor-pointer"
+                >
+                  ×
+                </button>
               </div>
             )}
 

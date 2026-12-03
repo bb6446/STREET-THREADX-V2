@@ -2,7 +2,60 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     match /{allPaths=**} {
-      allow read, write: if true;
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdminUser() {
+      return isSignedIn() && (
+        request.auth.token.admin == true ||
+        (
+          request.auth.token.email_verified == true &&
+          request.auth.token.email in [
+            'talukderbiplob498@gmail.com',
+            'biplobnbc04@gmail.com',
+            'parvesvai00@gmail.com'
+          ]
+        )
+      );
+    }
+
+    function isValidImageUpload() {
+      return request.resource != null &&
+        request.resource.size < 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+    }
+
+    match /logos/{fileName} {
+      allow read: if true;
+      allow write: if isAdminUser() && isValidImageUpload();
+    }
+
+    match /promo_assets/{fileName} {
+      allow read: if true;
+      allow write: if isAdminUser() && isValidImageUpload();
+    }
+
+    match /og_images/{fileName} {
+      allow read: if true;
+      allow write: if isAdminUser() && isValidImageUpload();
+    }
+
+    match /ai_generated/{fileName} {
+      allow read: if true;
+      allow write: if isAdminUser() && isValidImageUpload();
+    }
+
+    match /backups/{fileName} {
+      allow read, write: if isAdminUser();
+    }
+
+    match /profiles/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && isValidImageUpload();
     }
   }
 }

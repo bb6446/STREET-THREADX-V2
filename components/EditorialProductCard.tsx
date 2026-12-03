@@ -4,6 +4,8 @@ import { ArrowRightLeft, Bell, Eye, Heart, ShoppingBag, Star } from 'lucide-reac
 import { Product } from '../types';
 import { LazyImage } from './LazyImage';
 import { getSizeStock } from '../services/restockAlertService';
+import { EDITORIAL_ASSETS } from '../src/assets/editorialAssets';
+import { useTheme } from '../hooks/useTheme';
 
 interface EditorialProductCardProps {
   product: Product;
@@ -43,11 +45,12 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
   addToCart,
   getProductRatingDetails,
   onRequestRestockAlert,
-  fallbackImage = '/src/assets/images/hero_blush_model_1795415099897.jpg'
+  fallbackImage = EDITORIAL_ASSETS.heroModel
 }) => {
   const availableColors = product.colors && product.colors.length > 0 ? product.colors : ['Black'];
   const availableSizes = product.sizes && product.sizes.length > 0 ? product.sizes : ['S', 'M', 'L', 'XL'];
 
+  const { isDark } = useTheme();
   const [activeColor, setActiveColor] = useState<string>(availableColors[0]);
   const [activeSize, setActiveSize] = useState<string>(availableSizes[0]);
   const [imageIndex, setImageIndex] = useState<number>(0);
@@ -142,7 +145,9 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
             className={`w-9 h-9 flex items-center justify-center border transition-colors cursor-pointer ${
               isWishlisted
                 ? 'bg-rose-600 border-rose-600 text-white'
-                : 'bg-white/95 dark:bg-zinc-900/95 border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:border-zinc-900 dark:hover:border-white'
+                : isDark
+                ? 'bg-zinc-900/95 border-zinc-700 text-zinc-200 hover:border-white'
+                : 'bg-white/95 border-zinc-200 text-zinc-700 hover:border-zinc-900'
             }`}
           >
             <Heart size={14} className={isWishlisted ? 'fill-current' : ''} />
@@ -159,7 +164,9 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
             className={`hidden sm:flex w-9 h-9 items-center justify-center border transition-colors cursor-pointer ${
               isCompared
                 ? 'bg-zinc-900 dark:bg-[#0055ff] border-zinc-900 dark:border-[#0055ff] text-white'
-                : 'bg-white/95 dark:bg-zinc-900/95 border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:border-zinc-900 dark:hover:border-white'
+                : isDark
+                ? 'bg-zinc-900/95 border-zinc-700 text-zinc-200 hover:border-white'
+                : 'bg-white/95 border-zinc-200 text-zinc-700 hover:border-zinc-900'
             }`}
           >
             <ArrowRightLeft size={14} />
@@ -173,7 +180,11 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
             }}
             aria-label={`Quick view ${product.name}`}
             title="Quick View"
-            className="hidden sm:flex w-9 h-9 items-center justify-center bg-white/95 dark:bg-zinc-900/95 border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 hover:border-zinc-900 dark:hover:border-white transition-colors cursor-pointer"
+            className={`hidden sm:flex w-9 h-9 items-center justify-center border transition-colors cursor-pointer ${
+              isDark
+                ? 'bg-zinc-900/95 border-zinc-700 text-zinc-200 hover:border-white'
+                : 'bg-white/95 border-zinc-200 text-zinc-700 hover:border-zinc-900'
+            }`}
           >
             <Eye size={14} />
           </button>
@@ -181,7 +192,13 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
 
         {/* Multi-image dot switcher */}
         {product.images && product.images.length > 1 && (
-          <div className="absolute bottom-3 left-3 z-20 flex items-center gap-1.5 bg-white/85 dark:bg-zinc-950/85 px-2 py-1 border border-zinc-200/80 dark:border-zinc-800">
+          <div
+            className={`absolute bottom-3 left-3 z-20 flex items-center gap-1.5 px-2 py-1 border ${
+              isDark
+                ? 'bg-zinc-950/90 border-zinc-800'
+                : 'bg-white/90 border-zinc-200/80'
+            }`}
+          >
             {product.images.slice(0, 4).map((_, idx) => (
               <button
                 key={idx}
@@ -301,10 +318,14 @@ export const EditorialProductCard: React.FC<EditorialProductCardProps> = ({
           <button
             type="button"
             onClick={handleDirectAdd}
-            className={`w-full min-h-[42px] px-3 py-2.5 text-xs font-semibold tracking-wide flex items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-[0.99] whitespace-nowrap ${
+            className={`w-full min-h-[42px] px-3 py-2.5 text-xs font-semibold tracking-wide flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap motion-reduce:transform-none ${
               isSoldOut
-                ? 'bg-zinc-100 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-200 dark:hover:bg-zinc-800'
-                : 'bg-zinc-900 dark:bg-[#0055ff] text-white hover:bg-zinc-800 dark:hover:bg-[#0044cc]'
+                ? isDark
+                  ? 'bg-zinc-900 text-zinc-100 border border-zinc-700 hover:bg-zinc-800'
+                  : 'bg-zinc-100 text-zinc-900 border border-zinc-300 hover:bg-zinc-200'
+                : isDark
+                ? 'bg-[#0055ff] text-white hover:bg-[#0044cc] shadow-[0_3px_0_0_#002d8a] hover:-translate-y-[0.5px] active:translate-y-[2px] active:shadow-[0_1px_0_0_#002d8a]'
+                : 'bg-zinc-900 text-white hover:bg-zinc-800 shadow-[0_3px_0_0_#000000] hover:-translate-y-[0.5px] active:translate-y-[2px] active:shadow-[0_1px_0_0_#000000]'
             }`}
           >
             {isSoldOut ? (

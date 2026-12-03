@@ -1,5 +1,5 @@
 
-import { collection, onSnapshot, doc, updateDoc, setDoc, deleteDoc, getDocs, query, where } from 'firebase/firestore';
+import { collection, onSnapshot, doc, updateDoc, setDoc, deleteDoc, getDocs, query, where, limit } from 'firebase/firestore';
 import { db, auth } from '../firebase';
 import { Product } from '../types';
 import { MOCK_PRODUCTS } from '../constants';
@@ -85,7 +85,7 @@ export const subscribeToProducts = (
   // Firestore real-time listener (uses IndexedDB persistentLocalCache when available)
   const q = isAdmin 
     ? query(collection(db, 'products'))
-    : query(collection(db, 'products'), where('status', '==', 'Published'));
+    : query(collection(db, 'products'), where('status', '==', 'Published'), limit(30));
   
   let isSeeding = false;
   return onSnapshot(q, (snapshot) => {
@@ -123,7 +123,7 @@ export const fetchProductsOnce = async (isAdmin: boolean = false): Promise<Produ
   }
   const q = isAdmin
     ? query(collection(db, 'products'))
-    : query(collection(db, 'products'), where('status', '==', 'Published'));
+    : query(collection(db, 'products'), where('status', '==', 'Published'), limit(30));
   const snapshot = await getDocs(q);
   const products: Product[] = [];
   snapshot.forEach((docSnap) => {

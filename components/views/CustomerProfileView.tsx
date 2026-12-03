@@ -35,7 +35,7 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
   if (!customerInfo?.email) return null;
 
   return (
-    <div className="pt-20">
+    <div className="pt-[108px] sm:pt-[124px] lg:pt-20">
       <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-zinc-900 dark:text-white font-bold text-xs uppercase tracking-widest">Loading Profile...</div>}>
         <CustomerProfile 
           customerInfo={customerInfo}

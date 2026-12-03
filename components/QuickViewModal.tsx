@@ -1,9 +1,11 @@
 
-import React from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { X, ShoppingBag, Eye, Star, ArrowRightLeft, Heart, Ruler, Share2, Bell } from 'lucide-react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
+import { X, ShoppingBag, Star, ArrowRightLeft, Heart, Ruler, Share2, Bell, Box, Image as ImageIcon } from 'lucide-react';
 import { Product } from '../types';
 import { getSizeStock } from '../services/restockAlertService';
+import { useTheme } from '../hooks/useTheme';
+
+const QuickView3DPreview = lazy(() => import('../src/components/QuickView3DPreview'));
 
 interface QuickViewModalProps {
   product: Product | null;
@@ -46,6 +48,13 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
   getProductRatingDetails,
   onRequestRestockAlert
 }) => {
+  const { isDark } = useTheme();
+  const [mediaTab, setMediaTab] = useState<'photos' | '3d'>('photos');
+
+  useEffect(() => {
+    setMediaTab('photos');
+  }, [product?.id]);
+
   if (!product) return null;
 
   const activeSizeStock = selectedSize
@@ -56,28 +65,101 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
   return (
     <div className="fixed inset-0 z-[150] flex items-center justify-center p-3 sm:p-4">
       <div className="absolute inset-0 bg-black/50 dark:bg-black/80 backdrop-blur-md" onClick={onClose}></div>
-      <div className="relative w-full max-w-4xl bg-white dark:bg-[#0a0a0a] text-zinc-900 dark:text-white border border-zinc-200 dark:border-zinc-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 max-h-[92dvh] overflow-y-auto">
+      <div
+        className={`relative w-full max-w-4xl border shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 max-h-[92dvh] overflow-y-auto ${
+          isDark ? 'bg-[#0a0a0a] text-white border-zinc-800' : 'bg-white text-zinc-900 border-zinc-200'
+        }`}
+      >
         <button
           type="button"
           onClick={onClose}
           aria-label="Close quick view"
-          className="absolute top-3 right-3 sm:top-4 sm:right-4 z-10 w-11 h-11 flex items-center justify-center text-zinc-500 hover:text-zinc-900 dark:hover:text-white bg-white/95 dark:bg-black/75 rounded-full border border-zinc-200 dark:border-zinc-800 cursor-pointer"
+          className={`absolute top-3 right-3 sm:top-4 sm:right-4 z-10 w-11 h-11 flex items-center justify-center rounded-full border cursor-pointer ${
+            isDark
+              ? 'text-zinc-300 hover:text-white bg-black/80 border-zinc-800'
+              : 'text-zinc-600 hover:text-zinc-900 bg-white/95 border-zinc-200'
+          }`}
         >
           <X size={18} />
         </button>
         <div className="grid grid-cols-1 md:grid-cols-2">
-          <div className="space-y-3 bg-[#F7F7F7] dark:bg-zinc-950 p-4 sm:p-6">
-            <div className="aspect-[3/4] bg-[#F7F7F7] dark:bg-zinc-900 overflow-hidden">
-              <img loading="lazy" src={product.images[0]} className="w-full h-full object-cover" alt={product.name} referrerPolicy="no-referrer" />
-            </div>
-            {product.images.length > 1 && (
-              <div className="grid grid-cols-4 gap-2">
-                {product.images.slice(1, 5).map((img, i) => (
-                  <div key={i} className="aspect-square bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 overflow-hidden">
-                    <img loading="lazy" src={img} className="w-full h-full object-cover" alt="" referrerPolicy="no-referrer" />
-                  </div>
-                ))}
+          <div className={`space-y-3 p-4 sm:p-6 ${isDark ? 'bg-zinc-950' : 'bg-[#F7F7F7]'}`}>
+            <div className="flex items-center justify-between gap-2">
+              <div
+                role="tablist"
+                aria-label="Quick view media mode"
+                className={`inline-flex items-center p-1 border ${
+                  isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-zinc-200'
+                }`}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mediaTab === 'photos'}
+                  onClick={() => setMediaTab('photos')}
+                  className={`min-h-[34px] px-3 py-1 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    mediaTab === 'photos'
+                      ? isDark
+                        ? 'bg-white text-black'
+                        : 'bg-zinc-900 text-white'
+                      : isDark
+                      ? 'text-zinc-400 hover:text-white'
+                      : 'text-zinc-600 hover:text-zinc-900'
+                  }`}
+                >
+                  <ImageIcon size={13} />
+                  <span>Photos</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mediaTab === '3d'}
+                  onClick={() => setMediaTab('3d')}
+                  className={`min-h-[34px] px-3 py-1 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    mediaTab === '3d'
+                      ? isDark
+                        ? 'bg-[#0055ff] text-white'
+                        : 'bg-zinc-900 text-white'
+                      : isDark
+                      ? 'text-zinc-400 hover:text-white'
+                      : 'text-zinc-600 hover:text-zinc-900'
+                  }`}
+                >
+                  <Box size={13} />
+                  <span>3D Preview</span>
+                </button>
               </div>
+            </div>
+
+            {mediaTab === '3d' ? (
+              <Suspense
+                fallback={
+                  <div className="w-full h-[290px] sm:h-[380px] flex items-center justify-center text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                    Loading 3D Preview...
+                  </div>
+                }
+              >
+                <QuickView3DPreview
+                  product={product}
+                  isDark={isDark}
+                  activeColor={selectedColor || product.colors?.[0]}
+                />
+              </Suspense>
+            ) : (
+              <>
+                <div className="aspect-[3/4] bg-[#F7F7F7] dark:bg-zinc-900 overflow-hidden">
+                  <img loading="lazy" src={product.images[0]} className="w-full h-full object-cover" alt={product.name} referrerPolicy="no-referrer" />
+                </div>
+                {product.images.length > 1 && (
+                  <div className="grid grid-cols-4 gap-2">
+                    {product.images.slice(1, 5).map((img, i) => (
+                      <div key={i} className="aspect-square bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+                        <img loading="lazy" src={img} className="w-full h-full object-cover" alt="" referrerPolicy="no-referrer" />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </div>
 
@@ -195,7 +277,11 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
                   onClose();
                 }}
                 disabled={isOutOfStock}
-                className="w-full min-h-[46px] bg-[#111111] dark:bg-[#0055ff] text-white py-3.5 font-semibold text-xs uppercase tracking-wider hover:bg-zinc-800 dark:hover:bg-[#0044cc] transition-colors flex items-center justify-center gap-2.5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className={`w-full min-h-[46px] text-white py-3.5 font-semibold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2.5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer motion-reduce:transform-none ${
+                  isDark
+                    ? 'bg-[#0055ff] hover:bg-[#0044cc] shadow-[0_3px_0_0_#002d8a] hover:-translate-y-[0.5px] active:translate-y-[2px] active:shadow-[0_1px_0_0_#002d8a]'
+                    : 'bg-[#111111] hover:bg-zinc-800 shadow-[0_3px_0_0_#000000] hover:-translate-y-[0.5px] active:translate-y-[2px] active:shadow-[0_1px_0_0_#000000]'
+                }`}
               >
                 <ShoppingBag size={15} />
                 {isOutOfStock ? 'Out of Stock' : 'Add to Bag'}

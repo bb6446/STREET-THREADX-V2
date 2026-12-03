@@ -370,7 +370,7 @@ export const SmartOrderPreview: React.FC<Props> = ({
 
   return (
     <div className={`min-h-screen pb-24 overflow-x-hidden ${isDarkMode ? 'bg-[#030303] text-white' : 'bg-zinc-50 text-black'} animate-in fade-in duration-500`}>
-      <div className="max-w-5xl mx-auto px-3 sm:px-6 pt-20 sm:pt-24">
+      <div className="max-w-5xl mx-auto px-3 sm:px-6 pt-[116px] sm:pt-[132px] lg:pt-24">
         
         {/* Navigation back and header controls */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6 sm:mb-8">

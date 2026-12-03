@@ -26,6 +26,7 @@ service cloud.firestore {
     function isAdminFast() {
       return isSignedIn() && (
         request.auth.uid == "<YOUR_ADMIN_UID_HERE>" ||
+        request.auth.token.admin == true ||
         (
           request.auth.token.email_verified == true &&
           request.auth.token.email in [
@@ -41,7 +42,12 @@ service cloud.firestore {
     function isAdmin() {
       return isAdminFast() || (
         isSignedIn() &&
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role in ['SUPER_ADMIN', 'EDITOR', 'SUPPORT', 'ADMIN'] &&
+        (
+          !('isActive' in get(/databases/$(database)/documents/admins/$(request.auth.uid)).data) ||
+          get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.isActive == true
+        )
       );
     }
 
@@ -82,11 +88,23 @@ service cloud.firestore {
     }
 
     function isValidGuestStockDeduction() {
-      return incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'sales', 'updatedAt']) &&
+      return existing().status == 'Published' &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'sales', 'updatedAt']) &&
         incoming().stock is number &&
         incoming().stock >= 0 &&
-        incoming().stock <= existing().stock &&
-        (!incoming().keys().hasAny(['sales']) || (incoming().sales is number && incoming().sales >= 0)) &&
+        incoming().stock < existing().stock &&
+        (existing().stock - incoming().stock) <= 50 &&
+        (
+          !incoming().diff(existing()).affectedKeys().hasAny(['sales']) ||
+          (
+            incoming().sales is number &&
+            incoming().sales >= 0 &&
+            (
+              (!existing().keys().hasAny(['sales']) && incoming().sales == (existing().stock - incoming().stock)) ||
+              (existing().keys().hasAny(['sales']) && existing().sales is number && incoming().sales == existing().sales + (existing().stock - incoming().stock))
+            )
+          )
+        ) &&
         (!incoming().keys().hasAny(['updatedAt']) || (incoming().updatedAt is string && incoming().updatedAt.size() <= 64));
     }
 
@@ -105,14 +123,23 @@ service cloud.firestore {
 
     function isValidNewOrderModern(data, orderDocId) {
       return data.keys().hasAll(['orderId', 'customerName', 'phone', 'address', 'items', 'totalAmount', 'status']) &&
+        data.keys().hasOnly([
+          'orderId', 'customerName', 'customerEmail', 'phone', 'address', 'deliveryZone',
+          'items', 'subtotal', 'discount', 'couponCode', 'deliveryCharge', 'totalAmount',
+          'advancePaid', 'dueAmount', 'paymentMethod', 'paymentStatus', 'isPaid',
+          'transactionId', 'senderNumber', 'transactionScreenshot', 'status',
+          'notes', 'deliveryInstructions', 'userId', 'createdAt', 'updatedAt'
+        ]) &&
         !data.keys().hasAny(['internalNotes', 'internalNotesUpdatedAt', 'internalNotesUpdatedBy']) &&
-        data.orderId is string && data.orderId == orderDocId && data.orderId.size() >= 3 && data.orderId.size() <= 64 &&
+        data.orderId is string && data.orderId == orderDocId && data.orderId.size() >= 6 && data.orderId.size() <= 64 &&
         data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120 &&
         data.phone is string && data.phone.size() >= 10 && data.phone.size() <= 32 &&
         data.address is string && data.address.size() >= 4 && data.address.size() <= 600 &&
         data.items is list && data.items.size() >= 1 && data.items.size() <= 50 &&
         data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 5000000 &&
         data.status == 'Pending' &&
+        (!data.keys().hasAny(['isPaid']) || data.isPaid == false) &&
+        (!data.keys().hasAny(['paymentStatus']) || data.paymentStatus in ['PENDING_ADVANCE', 'UNPAID']) &&
         (!data.keys().hasAny(['couponCode']) || (data.couponCode is string && data.couponCode.size() <= 32)) &&
         (!data.keys().hasAny(['transactionId']) || (data.transactionId is string && data.transactionId.size() <= 100)) &&
         (!data.keys().hasAny(['userId']) || (isSignedIn() && data.userId == request.auth.uid));
@@ -120,16 +147,27 @@ service cloud.firestore {
 
     function isValidNewOrderLegacy(data, orderDocId) {
       return data.keys().hasAll(['id', 'customerName', 'status', 'total', 'shippingAddress', 'orderItems']) &&
+        data.keys().hasOnly([
+          'id', 'customerName', 'customerEmail', 'customerPhone', 'isGuestOrder', 'date', 'time',
+          'total', 'subtotal', 'discount', 'couponCode', 'status', 'updatedAt', 'items', 'orderItems',
+          'shippingAddress', 'billingAddress', 'isPaid', 'paymentStatus', 'paymentMethod',
+          'transactionId', 'senderNumber', 'transactionScreenshot', 'advancePaid', 'dueAmount',
+          'amountReceived', 'changeAmount', 'notes', 'deliveryInstructions', 'isEmailVerified',
+          'isPhoneVerified', 'statusHistory', 'userId'
+        ]) &&
         !data.keys().hasAny(['internalNotes', 'internalNotesUpdatedAt', 'internalNotesUpdatedBy']) &&
-        data.id is string && data.id == orderDocId && data.id.size() >= 3 && data.id.size() <= 64 &&
+        data.id is string && data.id == orderDocId && data.id.size() >= 6 && data.id.size() <= 64 &&
         data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
         data.status == 'PENDING' &&
         data.total is number && data.total >= 0 && data.total <= 5000000 &&
         data.shippingAddress is string && data.shippingAddress.size() >= 4 && data.shippingAddress.size() <= 600 &&
         data.orderItems is list && data.orderItems.size() >= 1 && data.orderItems.size() <= 50 &&
+        (!data.keys().hasAny(['isPaid']) || data.isPaid == false) &&
+        (!data.keys().hasAny(['paymentStatus']) || data.paymentStatus in ['PENDING_ADVANCE', 'UNPAID']) &&
         (!data.keys().hasAny(['customerPhone']) || (data.customerPhone is string && data.customerPhone.size() <= 32)) &&
         (!data.keys().hasAny(['customerEmail']) || (data.customerEmail is string && data.customerEmail.size() <= 200)) &&
-        (!data.keys().hasAny(['transactionId']) || (data.transactionId is string && data.transactionId.size() <= 100));
+        (!data.keys().hasAny(['transactionId']) || (data.transactionId is string && data.transactionId.size() <= 100)) &&
+        (!data.keys().hasAny(['userId']) || (isSignedIn() && data.userId == request.auth.uid));
     }
 
     function isValidNewOrder(data, orderDocId) {
@@ -250,6 +288,69 @@ service cloud.firestore {
         (!data.keys().hasAny(['updatedAt']) || (data.updatedAt is string && data.updatedAt.size() <= 64));
     }
 
+    function isGuestSessionId(sessionId) {
+      return sessionId is string &&
+        sessionId.size() >= 14 &&
+        sessionId.size() <= 70 &&
+        sessionId.matches('^guest_[a-zA-Z0-9_\\-]{8,64}$');
+    }
+
+    function isOwnUserChatSession(sessionId) {
+      return isSignedIn() && sessionId == ('user_' + request.auth.uid);
+    }
+
+    function isGuestSessionOwner(sessionId) {
+      return isGuestSessionId(sessionId) && (
+        !exists(/databases/$(database)/documents/chatSessions/$(sessionId)) ||
+        !('userId' in get(/databases/$(database)/documents/chatSessions/$(sessionId)).data) ||
+        get(/databases/$(database)/documents/chatSessions/$(sessionId)).data.userId == null ||
+        (isSignedIn() && get(/databases/$(database)/documents/chatSessions/$(sessionId)).data.userId == request.auth.uid)
+      );
+    }
+
+    function isCustomerMessageCooldownOk(sessionId) {
+      return !exists(/databases/$(database)/documents/chatSessions/$(sessionId)) ||
+        !('lastCustomerMessageAt' in get(/databases/$(database)/documents/chatSessions/$(sessionId)).data) ||
+        !(get(/databases/$(database)/documents/chatSessions/$(sessionId)).data.lastCustomerMessageAt is timestamp) ||
+        request.time >= get(/databases/$(database)/documents/chatSessions/$(sessionId)).data.lastCustomerMessageAt + duration.value(2, 's');
+    }
+
+    function isValidChatSession(data, sessionId) {
+      return data.keys().hasAll(['customerName', 'status']) &&
+        data.keys().hasOnly([
+          'id', 'customerName', 'customerEmail', 'userId', 'status',
+          'lastMessage', 'lastTimestamp', 'isPresenceActive', 'lastPresenceUpdate',
+          'rating', 'feedbackText', 'ratedAt', 'lastReadAt', 'lastCustomerMessageAt'
+        ]) &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+        data.status in ['ACTIVE', 'CLOSED'] &&
+        (!data.keys().hasAny(['id']) || (data.id is string && data.id == sessionId && data.id.size() <= 128)) &&
+        (!data.keys().hasAny(['customerEmail']) || (data.customerEmail is string && data.customerEmail.size() <= 200)) &&
+        (!data.keys().hasAny(['userId']) || data.userId == null || (data.userId is string && data.userId.size() <= 128 && (isAdmin() || (isSignedIn() && data.userId == request.auth.uid)))) &&
+        (!data.keys().hasAny(['lastMessage']) || (data.lastMessage is string && data.lastMessage.size() <= 3000)) &&
+        (!data.keys().hasAny(['lastTimestamp']) || (data.lastTimestamp is string && data.lastTimestamp.size() <= 64)) &&
+        (!data.keys().hasAny(['isPresenceActive']) || data.isPresenceActive is bool) &&
+        (!data.keys().hasAny(['lastPresenceUpdate']) || (data.lastPresenceUpdate is string && data.lastPresenceUpdate.size() <= 64)) &&
+        (!data.keys().hasAny(['rating']) || (data.rating is number && data.rating >= 1 && data.rating <= 5)) &&
+        (!data.keys().hasAny(['feedbackText']) || (data.feedbackText is string && data.feedbackText.size() <= 2000)) &&
+        (!data.keys().hasAny(['ratedAt']) || (data.ratedAt is string && data.ratedAt.size() <= 64)) &&
+        (!data.keys().hasAny(['lastReadAt']) || data.lastReadAt is timestamp || (data.lastReadAt is string && data.lastReadAt.size() <= 64)) &&
+        (!data.keys().hasAny(['lastCustomerMessageAt']) || data.lastCustomerMessageAt is timestamp);
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['senderId', 'text', 'timestamp', 'isAdmin']) &&
+        data.keys().hasOnly(['senderId', 'senderName', 'text', 'timestamp', 'isAdmin', 'image', 'clientMsgId', 'createdAt']) &&
+        data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+        (!data.keys().hasAny(['senderName']) || (data.senderName is string && data.senderName.size() <= 120)) &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 3000 &&
+        data.timestamp is string && data.timestamp.size() >= 1 && data.timestamp.size() <= 64 &&
+        data.isAdmin is bool &&
+        (!data.keys().hasAny(['image']) || (data.image is string && data.image.size() <= 900000)) &&
+        (!data.keys().hasAny(['clientMsgId']) || (data.clientMsgId is string && data.clientMsgId.size() >= 1 && data.clientMsgId.size() <= 128)) &&
+        (!data.keys().hasAny(['createdAt']) || data.createdAt is timestamp || (data.createdAt is string && data.createdAt.size() <= 64));
+    }
+
     // =========================================================================
     // 4. PROTECTED COLLECTIONS
     // =========================================================================
@@ -259,10 +360,10 @@ service cloud.firestore {
       allow get: if true;
     }
 
-    // --- Products Collection (Public read <= 30/query, Admin CRUD, strict stock-only deduction) ---
+    // --- Products Collection (Published-only public read <= 30/query, Admin CRUD, strict stock-only deduction) ---
     match /products/{productId} {
-      allow get: if isValidId(productId);
-      allow list: if isAdminFast() || isBoundedQuery(30);
+      allow get: if isValidId(productId) && (isAdmin() || (resource != null && existing().status == 'Published'));
+      allow list: if isAdminFast() || (isBoundedQuery(30) && resource.data.status == 'Published');
       allow create: if isValidId(productId) && isAdmin() && isValidProduct(incoming());
       allow update: if isValidId(productId) && (
         (isAdmin() && isValidProduct(incoming())) ||
@@ -285,8 +386,8 @@ service cloud.firestore {
         isAdmin() ||
         (resource != null && isSignedIn() && 'userId' in existing() && existing().userId == request.auth.uid) ||
         (resource != null && isSignedIn() && request.auth.token.email_verified == true && 'customerEmail' in existing() && existing().customerEmail == request.auth.token.email) ||
-        (resource != null && 'orderId' in existing() && existing().orderId == orderId && 'phone' in existing() && existing().phone is string && existing().phone.size() >= 10) ||
-        (resource != null && 'id' in existing() && existing().id == orderId)
+        (resource != null && orderId.size() >= 6 && 'orderId' in existing() && existing().orderId == orderId && 'phone' in existing() && existing().phone is string && existing().phone.size() >= 10) ||
+        (resource != null && orderId.size() >= 6 && 'id' in existing() && existing().id == orderId)
       );
       allow list: if isAdminFast() || (
         isSignedIn() && (
@@ -403,26 +504,73 @@ service cloud.firestore {
       allow delete: if isValidId(adminId) && isAdmin();
     }
 
-    // --- Chat Sessions ---
+    // --- Chat Sessions (Owner/Guest scoped single-doc access, Admin-only listing) ---
     match /chatSessions/{sessionId} {
       allow get: if isValidId(sessionId) && (
         isAdmin() ||
+        isOwnUserChatSession(sessionId) ||
+        (
+          isGuestSessionId(sessionId) && (
+            resource == null ||
+            !('userId' in existing()) ||
+            existing().userId == null ||
+            (isSignedIn() && existing().userId == request.auth.uid)
+          )
+        ) ||
         (resource != null && isSignedIn() && request.auth.token.email_verified == true && 'customerEmail' in existing() && existing().customerEmail == request.auth.token.email)
       );
       allow list: if isAdminFast();
-      allow create, update: if isValidId(sessionId) &&
-        incoming().keys().hasAll(['customerName', 'status']) &&
-        incoming().customerName is string && incoming().customerName.size() <= 120 &&
-        incoming().status in ['ACTIVE', 'CLOSED'];
+      allow create: if isValidId(sessionId) &&
+        isValidChatSession(incoming(), sessionId) && (
+          isAdmin() ||
+          isOwnUserChatSession(sessionId) ||
+          (
+            isGuestSessionId(sessionId) &&
+            (!incoming().keys().hasAny(['userId']) || incoming().userId == null || (isSignedIn() && incoming().userId == request.auth.uid))
+          )
+        );
+      allow update: if isValidId(sessionId) &&
+        isValidChatSession(incoming(), sessionId) && (
+          isAdmin() ||
+          (
+            (isOwnUserChatSession(sessionId) || isGuestSessionOwner(sessionId)) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'lastMessage', 'lastTimestamp', 'isPresenceActive', 'lastPresenceUpdate',
+              'rating', 'feedbackText', 'ratedAt', 'status', 'lastReadAt', 'lastCustomerMessageAt'
+            ]) &&
+            (!incoming().diff(existing()).affectedKeys().hasAny(['status']) || incoming().status == 'CLOSED') &&
+            (!incoming().diff(existing()).affectedKeys().hasAny(['lastCustomerMessageAt']) || incoming().lastCustomerMessageAt == request.time)
+          )
+        );
       allow delete: if isValidId(sessionId) && isAdmin();
 
       match /messages/{messageId} {
-        allow get: if isValidId(sessionId) && isValidId(messageId) && isAdmin();
-        allow list: if isAdminFast();
+        allow get: if isValidId(sessionId) && isValidId(messageId) && (
+          isAdmin() ||
+          isOwnUserChatSession(sessionId) ||
+          isGuestSessionOwner(sessionId)
+        );
+        allow list: if isAdminFast() || (
+          isBoundedQuery(100) && (
+            isOwnUserChatSession(sessionId) ||
+            isGuestSessionOwner(sessionId)
+          )
+        );
         allow create: if isValidId(sessionId) && isValidId(messageId) &&
-          incoming().keys().hasAll(['senderId', 'text', 'timestamp', 'isAdmin']) &&
-          incoming().text is string && incoming().text.size() <= 3000 &&
-          (incoming().isAdmin == false || isAdmin());
+          isValidChatMessage(incoming()) && (
+            isAdmin() ||
+            (
+              (isOwnUserChatSession(sessionId) || isGuestSessionOwner(sessionId)) &&
+              (
+                incoming().senderId == 'ai-stylist' ||
+                (
+                  incoming().isAdmin == false &&
+                  incoming().createdAt == request.time &&
+                  isCustomerMessageCooldownOk(sessionId)
+                )
+              )
+            )
+          );
         allow update, delete: if isValidId(sessionId) && isValidId(messageId) && isAdmin();
       }
     }

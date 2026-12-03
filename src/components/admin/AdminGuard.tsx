@@ -281,10 +281,23 @@ export const AdminGuard: React.FC<AdminGuardProps> = ({
           </div>
 
           {authError && (
-            <div className="p-3.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200 text-xs space-y-1">
-              <div className="flex items-center gap-2 font-semibold">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>{authError.title}</span>
+            <div
+              role="alert"
+              className="p-3.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200 text-xs space-y-1"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2 font-semibold">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>{authError.title}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAuthError(null)}
+                  aria-label="Dismiss error"
+                  className="shrink-0 text-rose-500 hover:text-rose-800 dark:hover:text-rose-100 font-bold leading-none px-1 cursor-pointer"
+                >
+                  ×
+                </button>
               </div>
               <p className="leading-relaxed opacity-90">{authError.message}</p>
             </div>

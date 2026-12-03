@@ -204,12 +204,18 @@ async function startServer() {
 
   app.post("/api/ai/generate-chat-response", async (req, res) => {
     try {
-      const { message, products, customerInfo, cartItems, imageBase64DataUrl } = req.body;
-      const result = await gemini.generateChatAgentResponse(message, products, customerInfo, cartItems, imageBase64DataUrl);
+      const { message, products, customerInfo, cartItems, imageBase64DataUrl, context } = req.body;
+      const result = await gemini.generateChatAgentResponse(message, products, customerInfo, cartItems, imageBase64DataUrl, context);
       res.json({ response: result });
     } catch (error: any) {
       console.warn("AI chat response server handler caught error, using fallback:", error?.message);
-      const fallback = gemini.getFallbackChatResponse(req.body?.message || '', req.body?.products || [], req.body?.customerInfo, req.body?.cartItems || []);
+      const fallback = gemini.getFallbackChatResponse(
+        req.body?.message || '',
+        req.body?.products || [],
+        req.body?.customerInfo,
+        req.body?.cartItems || [],
+        req.body?.context
+      );
       res.json({ response: fallback });
     }
   });

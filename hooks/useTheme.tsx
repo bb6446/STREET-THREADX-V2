@@ -14,7 +14,7 @@ const THEME_STORAGE_KEY = 'street_threadx_theme';
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
 const readInitialTheme = (): StoreTheme => {
-  if (typeof window === 'undefined') return 'light';
+  if (typeof window === 'undefined') return 'dark';
   try {
     const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
     if (stored === 'dark' || stored === 'light') {
@@ -23,7 +23,7 @@ const readInitialTheme = (): StoreTheme => {
   } catch {
     // Ignore storage access errors in restricted frames
   }
-  return 'light';
+  return 'dark';
 };
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -36,6 +36,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } else {
       root.classList.remove('dark');
     }
+    root.style.colorScheme = theme;
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, theme);
     } catch {

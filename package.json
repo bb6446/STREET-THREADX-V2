@@ -19,7 +19,7 @@
     "deploy:rules": "node scripts/deploy-rules.mjs"
   },
   "dependencies": {
-    "@google/genai": "^1.38.0",
+    "@google/genai": "^3.6.1",
     "@google/generative-ai": "^0.24.1",
     "@supabase/supabase-js": "^2.103.1",
     "@tailwindcss/vite": "^4.0.0-beta.8",

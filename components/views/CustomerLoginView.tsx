@@ -19,7 +19,7 @@ export const CustomerLoginView: React.FC<CustomerLoginViewProps> = ({
   setCurrentView
 }) => {
   return (
-    <div className="pt-20">
+    <div className="pt-[108px] sm:pt-[124px] lg:pt-20">
       <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-zinc-900 dark:text-white font-semibold uppercase text-xs tracking-widest">Loading Account...</div>}>
         <CustomerPortal onLoginSuccess={(user) => {
           const existing = customers.find(c => c.email.toLowerCase() === user.email.toLowerCase());
