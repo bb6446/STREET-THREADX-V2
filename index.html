@@ -49,7 +49,16 @@
             var src = (event && event.filename) || '';
             var stack = (event && event.error && event.error.stack) || '';
             var msg = (event && event.message) || '';
-            if (isExtensionTrace(src) || isExtensionTrace(stack) || msg.indexOf('Failed to connect to MetaMask') !== -1) {
+            var name = (event && event.error && event.error.name) || '';
+            if (
+              isExtensionTrace(src) ||
+              isExtensionTrace(stack) ||
+              msg.indexOf('Failed to connect to MetaMask') !== -1 ||
+              (name === 'AbortError' &&
+                (msg.indexOf('signal is aborted') !== -1 ||
+                  stack.indexOf('firebase_firestore') !== -1 ||
+                  src.indexOf('firebase_firestore') !== -1))
+            ) {
               event.preventDefault();
               event.stopImmediatePropagation();
             }
@@ -61,8 +70,14 @@
           function (event) {
             var reason = event && event.reason;
             var stack = (reason && reason.stack) || '';
+            var name = (reason && reason.name) || '';
             var msg = (reason && reason.message) || (typeof reason === 'string' ? reason : '');
-            if (isExtensionTrace(stack) || msg.indexOf('Failed to connect to MetaMask') !== -1) {
+            if (
+              isExtensionTrace(stack) ||
+              msg.indexOf('Failed to connect to MetaMask') !== -1 ||
+              (name === 'AbortError' &&
+                (msg.indexOf('signal is aborted') !== -1 || stack.indexOf('firebase_firestore') !== -1))
+            ) {
               event.preventDefault();
               event.stopImmediatePropagation();
             }

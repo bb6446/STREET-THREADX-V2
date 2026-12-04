@@ -864,9 +864,7 @@ function AppContent() {
 
   // Initialize Firebase Auth & resolve pending mobile/in-app browser redirect logins
   useEffect(() => {
-    if (!localStorage.getItem('street_threadx_guest_id')) {
-      localStorage.setItem('street_threadx_guest_id', `guest_${Math.random().toString(36).substring(2, 11)}`);
-    }
+    getOrCreateGuestChatId();
 
     // Resolve any pending signInWithRedirect (triggered on Facebook/Instagram/WhatsApp WebViews or popup-blocked browsers)
     completeRedirectSignIn().then(({ user, context, error }) => {

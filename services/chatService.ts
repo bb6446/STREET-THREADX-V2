@@ -43,6 +43,10 @@ function handleFirestoreError(error: any, operationType: OperationType, path: st
     errMsg.includes('offline') || 
     errMsg.includes('Could not reach Cloud Firestore backend') || 
     errMsg.includes('unavailable') || 
+    errMsg.includes('signal is aborted') ||
+    error?.name === 'AbortError' ||
+    error?.code === 'cancelled' ||
+    error?.code === 'aborted' ||
     error?.code === 'unavailable' || 
     error?.code === 'failed-precondition';
 
@@ -339,10 +343,13 @@ export const chatService = {
           .map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as ChatMessage))
           .reverse();
         callback(messages);
-      }, (error) => {
+      }, (error: any) => {
+        if (error?.name === 'AbortError' || error?.code === 'cancelled' || error?.message?.includes('signal is aborted')) {
+          return;
+        }
         // If the parent session doesn't exist yet, we'll get a permission error in strict rules.
         // We should handle this more gracefully to avoid console noise for uninitialized chats.
-        if (error.message.includes('insufficient permissions')) {
+        if (error?.message?.includes('insufficient permissions')) {
           console.warn("Chat Messages sync: insufficient permissions (likely session not yet created)");
           callback([]);
           return;
@@ -376,8 +383,11 @@ export const chatService = {
       unsubscribe = onSnapshot(q, (snapshot) => {
         const sessions = snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data(), messages: [] } as ChatSession));
         callback(sessions);
-      }, (error) => {
-        if (error.message.includes('insufficient permissions')) {
+      }, (error: any) => {
+        if (error?.name === 'AbortError' || error?.code === 'cancelled' || error?.message?.includes('signal is aborted')) {
+          return;
+        }
+        if (error?.message?.includes('insufficient permissions')) {
           console.warn("Admin Chat Sessions sync: insufficient permissions");
           callback([]);
           return;
