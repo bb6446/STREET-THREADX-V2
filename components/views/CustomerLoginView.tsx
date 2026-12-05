@@ -1,7 +1,7 @@
 
-import React from 'react';
-import { Suspense } from 'react';
+import React, { Suspense } from 'react';
 import { ViewState, Customer } from '../../types';
+import { useTheme } from '../../hooks/useTheme';
 
 const CustomerPortal = React.lazy(() => import('../CustomerPortal'));
 
@@ -18,9 +18,11 @@ export const CustomerLoginView: React.FC<CustomerLoginViewProps> = ({
   setCustomerInfo,
   setCurrentView
 }) => {
+  const { isDark } = useTheme();
+
   return (
-    <div className="pt-[108px] sm:pt-[124px] lg:pt-20">
-      <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-zinc-900 dark:text-white font-semibold uppercase text-xs tracking-widest">Loading Account...</div>}>
+    <div className="pt-[108px] sm:pt-[124px] lg:pt-20 overflow-x-clip">
+      <Suspense fallback={<div className={`min-h-screen flex items-center justify-center font-semibold uppercase text-xs tracking-widest ${isDark ? 'text-white' : 'text-zinc-900'}`}>Loading Account...</div>}>
         <CustomerPortal onLoginSuccess={(user) => {
           const existing = customers.find(c => c.email.toLowerCase() === user.email.toLowerCase());
           const resolvedName = existing ? existing.name : user.name;

@@ -260,6 +260,9 @@ export interface StoreSettingsRow {
   rocket_number: string;
   whatsapp_number: string;
   facebook_pixel_id: string;
+  seo_description?: string;
+  og_image_url?: string;
+  seo_keywords?: string;
   whatsapp_templates?: string;
   updated_at: string;
 }

@@ -121,6 +121,9 @@ interface LocalStoreSettings {
   rocket_number: string;
   whatsapp_number: string;
   facebook_pixel_id: string;
+  seo_description: string;
+  og_image_url: string;
+  seo_keywords: string;
   whatsapp_templates: Array<{
     id: string;
     title: string;
@@ -250,6 +253,9 @@ let localSettings: LocalStoreSettings = {
   rocket_number: '01334730266',
   whatsapp_number: '8801334730266',
   facebook_pixel_id: '',
+  seo_description: '',
+  og_image_url: '',
+  seo_keywords: '',
   whatsapp_templates: [],
   updated_at: new Date().toISOString(),
 };
@@ -878,6 +884,17 @@ export function mountLocalEdgeApiRoutes(app: Express) {
           .filter((t: { title: string; message: string }) => t.title && t.message)
       : localSettings.whatsapp_templates;
 
+    const ogImageRaw = sanitizeText(body.og_image_url ?? localSettings.og_image_url, 500);
+    if (
+      ogImageRaw &&
+      !(ogImageRaw.startsWith('/') && !ogImageRaw.startsWith('//')) &&
+      !isSafeHttpUrl(ogImageRaw)
+    ) {
+      return res.status(400).json({
+        error: 'OpenGraph Image URL must be a valid https://, http://, or root-relative (/...) URL.',
+      });
+    }
+
     localSettings = {
       id: 1,
       announcement_enabled:
@@ -896,6 +913,16 @@ export function mountLocalEdgeApiRoutes(app: Express) {
       rocket_number: sanitizeText(body.rocket_number ?? localSettings.rocket_number, 24),
       whatsapp_number: sanitizeText(body.whatsapp_number ?? localSettings.whatsapp_number, 24).replace(/\D/g, ''),
       facebook_pixel_id: pixelRaw,
+      seo_description:
+        body.seo_description !== undefined
+          ? sanitizeText(body.seo_description, 320)
+          : localSettings.seo_description,
+      og_image_url:
+        body.og_image_url !== undefined ? ogImageRaw : localSettings.og_image_url,
+      seo_keywords:
+        body.seo_keywords !== undefined
+          ? sanitizeText(body.seo_keywords, 320)
+          : localSettings.seo_keywords,
       whatsapp_templates: incomingTemplates,
       updated_at: new Date().toISOString(),
     };

@@ -30,6 +30,11 @@ const applyStoreConfigToSocialSettings = (
     freeDeliveryThreshold: config.freeDeliveryThreshold,
   },
   facebookPixelId: config.facebookPixelId,
+  globalSeo: {
+    description: config.seoDescription || DEFAULT_STORE_CONFIG.seoDescription,
+    ogImageUrl: config.ogImageUrl || DEFAULT_STORE_CONFIG.ogImageUrl,
+    keywords: config.seoKeywords || DEFAULT_STORE_CONFIG.seoKeywords,
+  },
 });
 
 interface StoreSettingsContextType {
@@ -83,6 +88,11 @@ export const StoreSettingsProvider: React.FC<{ children: React.ReactNode }> = ({
       freeDeliveryThreshold: initialConfig.freeDeliveryThreshold,
     },
     facebookPixelId: initialConfig.facebookPixelId,
+    globalSeo: {
+      description: initialConfig.seoDescription || DEFAULT_STORE_CONFIG.seoDescription,
+      ogImageUrl: initialConfig.ogImageUrl || DEFAULT_STORE_CONFIG.ogImageUrl,
+      keywords: initialConfig.seoKeywords || DEFAULT_STORE_CONFIG.seoKeywords,
+    },
     sale: {
       enabled: false,
       endTime: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
@@ -162,6 +172,10 @@ export const StoreSettingsProvider: React.FC<{ children: React.ReactNode }> = ({
         Rocket: updatedSettings.merchantNumbers?.Rocket || storeConfig.merchantNumbers.Rocket,
       },
       facebookPixelId: updatedSettings.facebookPixelId ?? storeConfig.facebookPixelId,
+      seoDescription:
+        updatedSettings.globalSeo?.description ?? storeConfig.seoDescription,
+      ogImageUrl: updatedSettings.globalSeo?.ogImageUrl ?? storeConfig.ogImageUrl,
+      seoKeywords: updatedSettings.globalSeo?.keywords ?? storeConfig.seoKeywords,
       whatsappTemplates: storeConfig.whatsappTemplates,
     };
     await saveStoreConfig(derivedConfig);

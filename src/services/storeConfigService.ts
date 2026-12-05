@@ -111,6 +111,13 @@ export function renderWhatsAppTemplate(
     .replace(/\{\{\s*items\s*\}\}/gi, items);
 }
 
+export const DEFAULT_GLOBAL_SEO_DESCRIPTION =
+  'Shop heavyweight hoodies, graphic tees, and minimalist streetwear engineered in Dhaka. Explore limited drops and order online at STREET THREADX.';
+export const DEFAULT_GLOBAL_OG_IMAGE_URL =
+  'https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&q=80&w=800';
+export const DEFAULT_GLOBAL_SEO_KEYWORDS =
+  'streetwear, minimalist fashion, heavyweight hoodie, graphic tee, dhaka fashion, limited drop, street threadx';
+
 export interface StoreConfig {
   announcementEnabled: boolean;
   announcementText: string;
@@ -123,6 +130,9 @@ export interface StoreConfig {
     Rocket: string;
   };
   facebookPixelId: string;
+  seoDescription: string;
+  ogImageUrl: string;
+  seoKeywords: string;
   whatsappTemplates: WhatsAppTemplate[];
   updatedAt?: string;
   updatedBy?: string;
@@ -140,6 +150,9 @@ export const DEFAULT_STORE_CONFIG: StoreConfig = {
     Rocket: '01929667716',
   },
   facebookPixelId: '',
+  seoDescription: DEFAULT_GLOBAL_SEO_DESCRIPTION,
+  ogImageUrl: DEFAULT_GLOBAL_OG_IMAGE_URL,
+  seoKeywords: DEFAULT_GLOBAL_SEO_KEYWORDS,
   whatsappTemplates: DEFAULT_WHATSAPP_TEMPLATES,
 };
 
@@ -149,6 +162,38 @@ export function isValidFacebookPixelId(rawId: string): boolean {
   const trimmed = (rawId || '').trim();
   if (!trimmed) return true;
   return /^\d{5,20}$/.test(trimmed);
+}
+
+export function isValidSeoOgImageUrl(rawUrl: string): boolean {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return true;
+  if (trimmed.length > 500) return false;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    return true;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+export function normalizeSeoKeywords(rawKeywords: string): string {
+  const parts = String(rawKeywords || '')
+    .split(',')
+    .map((k) => k.trim())
+    .filter(Boolean);
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const part of parts) {
+    const lower = part.toLowerCase();
+    if (seen.has(lower)) continue;
+    seen.add(lower);
+    unique.push(part);
+    if (unique.length >= 25) break;
+  }
+  return unique.join(', ').slice(0, 320);
 }
 
 export function sanitizeStoreConfig(raw: Partial<StoreConfig> | null | undefined): StoreConfig {
@@ -163,6 +208,11 @@ export function sanitizeStoreConfig(raw: Partial<StoreConfig> | null | undefined
   const outsideDhaka = Number(raw.deliveryChargeOutsideDhaka);
   const freeThreshold = Number(raw.freeDeliveryThreshold);
   const rawPixel = typeof raw.facebookPixelId === 'string' ? raw.facebookPixelId.trim() : '';
+  const rawSeoDesc =
+    typeof raw.seoDescription === 'string' ? raw.seoDescription.trim().slice(0, 320) : '';
+  const rawOgUrl = typeof raw.ogImageUrl === 'string' ? raw.ogImageUrl.trim().slice(0, 500) : '';
+  const rawKeywords =
+    typeof raw.seoKeywords === 'string' ? normalizeSeoKeywords(raw.seoKeywords) : '';
 
   return {
     announcementEnabled:
@@ -200,6 +250,10 @@ export function sanitizeStoreConfig(raw: Partial<StoreConfig> | null | undefined
           : DEFAULT_STORE_CONFIG.merchantNumbers.Rocket,
     },
     facebookPixelId: /^\d{5,20}$/.test(rawPixel) ? rawPixel : '',
+    seoDescription: rawSeoDesc || DEFAULT_GLOBAL_SEO_DESCRIPTION,
+    ogImageUrl:
+      rawOgUrl && isValidSeoOgImageUrl(rawOgUrl) ? rawOgUrl : DEFAULT_GLOBAL_OG_IMAGE_URL,
+    seoKeywords: rawKeywords || DEFAULT_GLOBAL_SEO_KEYWORDS,
     whatsappTemplates: sanitizeWhatsAppTemplates(raw.whatsappTemplates),
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : undefined,
     updatedBy: typeof raw.updatedBy === 'string' ? raw.updatedBy : undefined,

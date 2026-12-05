@@ -136,6 +136,9 @@ export interface ApiStoreSettings {
   rocket_number: string;
   whatsapp_number: string;
   facebook_pixel_id: string;
+  seo_description?: string;
+  og_image_url?: string;
+  seo_keywords?: string;
   whatsapp_templates?: WhatsAppTemplate[];
   updated_at?: string;
 }
@@ -332,6 +335,18 @@ export function d1SettingsToStoreConfig(row: ApiStoreSettings): StoreConfig {
       Rocket: row.rocket_number || DEFAULT_STORE_CONFIG.merchantNumbers.Rocket,
     },
     facebookPixelId: row.facebook_pixel_id || '',
+    seoDescription:
+      row.seo_description && row.seo_description.trim()
+        ? row.seo_description.trim()
+        : DEFAULT_STORE_CONFIG.seoDescription,
+    ogImageUrl:
+      row.og_image_url && row.og_image_url.trim()
+        ? row.og_image_url.trim()
+        : DEFAULT_STORE_CONFIG.ogImageUrl,
+    seoKeywords:
+      row.seo_keywords && row.seo_keywords.trim()
+        ? row.seo_keywords.trim()
+        : DEFAULT_STORE_CONFIG.seoKeywords,
     whatsappTemplates: sanitizeWhatsAppTemplates(row.whatsapp_templates),
     updatedAt: row.updated_at || '',
   };
@@ -349,6 +364,9 @@ export function storeConfigToD1Payload(config: StoreConfig) {
     rocket_number: config.merchantNumbers.Rocket,
     whatsapp_number: config.merchantNumbers.bKash,
     facebook_pixel_id: config.facebookPixelId || '',
+    seo_description: (config.seoDescription || '').trim(),
+    og_image_url: (config.ogImageUrl || '').trim(),
+    seo_keywords: (config.seoKeywords || '').trim(),
     whatsapp_templates: sanitizeWhatsAppTemplates(config.whatsappTemplates),
   };
 }
@@ -1087,17 +1105,21 @@ export const api = {
       const idx = list.findIndex((p) => p.id === productId);
       if (idx === -1) throw new Error('Product not found.');
       const existing = list[idx];
+      const existingDiscount =
+        existing.originalPrice && existing.originalPrice > existing.price ? existing.price : null;
       const nextRegular = updates.price ?? existing.originalPrice ?? existing.price;
+      const nextDiscount =
+        updates.discount_price === undefined ? existingDiscount : updates.discount_price;
       const hasDiscount =
-        typeof updates.discount_price === 'number' &&
-        updates.discount_price > 0 &&
-        updates.discount_price < nextRegular;
+        typeof nextDiscount === 'number' &&
+        nextDiscount > 0 &&
+        nextDiscount < nextRegular;
 
       const updated: Product = {
         ...existing,
         name: updates.title ?? existing.name,
         category: updates.category ?? existing.category,
-        price: hasDiscount ? updates.discount_price! : nextRegular,
+        price: hasDiscount ? nextDiscount : nextRegular,
         originalPrice: hasDiscount ? nextRegular : undefined,
         sizes: updates.sizes ?? existing.sizes,
         stock: updates.stock ?? existing.stock,
@@ -1110,6 +1132,84 @@ export const api = {
       writeFallbackProducts(list);
       return updated;
     }
+  },
+
+  async bulkUpdateAdminProductPrices(
+    items: Array<{
+      productId: string;
+      regularPrice: number;
+      discountPrice: number | null;
+    }>
+  ): Promise<{
+    updated: Product[];
+    failed: Array<{ productId: string; error: string }>;
+  }> {
+    const updated: Product[] = [];
+    const failed: Array<{ productId: string; error: string }> = [];
+    let useLocalFallback = false;
+
+    for (let i = 0; i < items.length; i += 1) {
+      const item = items[i];
+      if (useLocalFallback) break;
+
+      try {
+        const data = await apiFetch<{ product: ApiProduct }>(
+          `/api/admin/products/${encodeURIComponent(item.productId)}`,
+          {
+            method: 'PUT',
+            requireAuth: true,
+            body: JSON.stringify({
+              price: Math.round(item.regularPrice),
+              discount_price:
+                typeof item.discountPrice === 'number' &&
+                item.discountPrice > 0 &&
+                item.discountPrice < Math.round(item.regularPrice)
+                  ? Math.round(item.discountPrice)
+                  : null,
+            }),
+          }
+        );
+        updated.push(d1ProductToProduct(data.product));
+      } catch (err: any) {
+        if (shouldUsePreviewFallback(err)) {
+          useLocalFallback = true;
+          const remaining = items.slice(i);
+          const list = readFallbackProducts();
+          const remainingMap = new Map(remaining.map((r) => [r.productId, r]));
+
+          const nextList = list.map((existing) => {
+            const match = remainingMap.get(existing.id);
+            if (!match) return existing;
+            const nextRegular = Math.max(1, Math.round(match.regularPrice));
+            const hasDiscount =
+              typeof match.discountPrice === 'number' &&
+              match.discountPrice > 0 &&
+              match.discountPrice < nextRegular;
+            const nextProduct: Product = {
+              ...existing,
+              price: hasDiscount ? Math.round(match.discountPrice!) : nextRegular,
+              originalPrice: hasDiscount ? nextRegular : undefined,
+              updatedAt: new Date().toISOString(),
+            };
+            updated.push(nextProduct);
+            remainingMap.delete(existing.id);
+            return nextProduct;
+          });
+
+          writeFallbackProducts(nextList);
+          remainingMap.forEach((_val, missingId) => {
+            failed.push({ productId: missingId, error: 'Product not found.' });
+          });
+          break;
+        }
+        failed.push({
+          productId: item.productId,
+          error: err?.message || 'Failed to update product price.',
+        });
+      }
+    }
+
+    return { updated, failed };
   },
 
   async deleteAdminProduct(productId: string): Promise<void> {

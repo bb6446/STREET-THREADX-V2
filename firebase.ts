@@ -19,11 +19,13 @@ const firestoreDbId = (firebaseConfig as any).firestoreDatabaseId || '(default)'
 
 let dbInstance: Firestore;
 try {
-  // Disable Fetch streaming transport in WebChannel (`useFetchStreams: false`) so Firestore uses
-  // XHR instead of Fetch+AbortController, preventing `AbortError: signal is aborted without reason`
-  // when listeners unsubscribe or proxies close long-lived streams.
+  // Force XHR long-polling (`experimentalForceLongPolling: true`) with `useFetchStreams: false`:
+  // 1. Avoids WebChannel's 10s+ buffering-proxy detection hang behind Cloud Run/CDN proxies,
+  //    which triggers `Backend didn't respond within 10 seconds` / `the client is offline`.
+  // 2. Uses XHR instead of Fetch+AbortController, preventing `AbortError: signal is aborted without reason`.
   const settings = {
-    experimentalAutoDetectLongPolling: true,
+    experimentalForceLongPolling: true,
+    experimentalLongPollingOptions: { timeoutSeconds: 15 },
     useFetchStreams: false,
   } as FirestoreSettings & { useFetchStreams?: boolean };
   dbInstance = initializeFirestore(app, settings, firestoreDbId);
@@ -37,12 +39,22 @@ export const storage = getStorage(app);
 let connectionChecked = false;
 export async function testConnection(): Promise<void> {
   if (connectionChecked || typeof window === 'undefined') return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
   connectionChecked = true;
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
+      // Retry once after a short delay in case the first long-polling handshake is still settling
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      try {
+        await getDocFromServer(doc(db, 'test', 'connection'));
+      } catch (retryError) {
+        if (retryError instanceof Error && retryError.message.includes('the client is offline')) {
+          console.error('Please check your Firebase configuration.');
+        }
+      }
     }
   }
 }

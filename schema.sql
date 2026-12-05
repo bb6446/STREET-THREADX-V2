@@ -86,6 +86,9 @@ CREATE TABLE IF NOT EXISTS store_settings (
   rocket_number TEXT NOT NULL DEFAULT '01929667716',
   whatsapp_number TEXT NOT NULL DEFAULT '01929667716',
   facebook_pixel_id TEXT NOT NULL DEFAULT '',
+  seo_description TEXT NOT NULL DEFAULT '',
+  og_image_url TEXT NOT NULL DEFAULT '',
+  seo_keywords TEXT NOT NULL DEFAULT '',
   whatsapp_templates TEXT NOT NULL DEFAULT '[]',
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );

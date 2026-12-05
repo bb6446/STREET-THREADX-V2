@@ -4,10 +4,15 @@ import {
   generateProductSeoMetadata,
   generateCategorySeoMetadata
 } from '../services/seoService';
+import {
+  DEFAULT_GLOBAL_OG_IMAGE_URL,
+  DEFAULT_GLOBAL_SEO_DESCRIPTION,
+  DEFAULT_GLOBAL_SEO_KEYWORDS,
+} from '../src/services/storeConfigService';
 
 /**
  * Custom hook to dynamically update document title, meta tags, OpenGraph/Twitter cards,
- * and Schema.org JSON-LD based on the active product (category + keywords),
+ * and Schema.org JSON-LD based on global store SEO settings, active product,
  * active category filter, or current view.
  */
 export function useDocumentMetadata(
@@ -18,16 +23,17 @@ export function useDocumentMetadata(
   catalogProducts: Product[] = []
 ) {
   useEffect(() => {
-    // --- Default storefront metadata values ---
+    const configuredDescription = socialSettings?.globalSeo?.description?.trim();
+    const configuredOgImage = socialSettings?.globalSeo?.ogImageUrl?.trim();
+    const configuredKeywords = socialSettings?.globalSeo?.keywords?.trim();
+
+    // --- Default storefront metadata values (overridden by Admin Global SEO settings) ---
     let title = 'STREET THREADX. | Premium Minimalist Streetwear';
-    let description =
-      'Shop heavyweight hoodies, graphic tees, and minimalist streetwear engineered in Dhaka. Explore limited drops and order online at STREET THREADX.';
-    let image =
-      'https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&q=80&w=800';
+    let description = configuredDescription || DEFAULT_GLOBAL_SEO_DESCRIPTION;
+    let image = configuredOgImage || DEFAULT_GLOBAL_OG_IMAGE_URL;
     let type = 'website';
     let robots = 'index, follow';
-    let keywords =
-      'streetwear, minimalist fashion, heavyweight hoodie, graphic tee, dhaka fashion, limited drop, street threadx';
+    let keywords = configuredKeywords || DEFAULT_GLOBAL_SEO_KEYWORDS;
 
     const baseUrl = window.location.origin;
     let currentUrl = `${baseUrl}${window.location.pathname === '/' ? '' : window.location.pathname}`;
@@ -44,7 +50,11 @@ export function useDocumentMetadata(
       keywords = productSeo.keywords;
       resolvedKeywordsList = productSeo.keywordList;
       robots = productSeo.robots;
-      image = productSeo.ogImage;
+      image =
+        selectedProduct.ogImage?.trim() ||
+        (selectedProduct.images && selectedProduct.images.length > 0
+          ? productSeo.ogImage
+          : image);
       currentUrl = productSeo.canonicalUrl;
       type = productSeo.ogType;
       ogTitleOverride = productSeo.ogTitle;
@@ -98,6 +108,9 @@ export function useDocumentMetadata(
       robots = 'noindex, nofollow';
     }
 
+    const resolvedSocialImage =
+      image.startsWith('/') && !image.startsWith('//') ? `${baseUrl}${image}` : image;
+
     // --- Update DOM Title ---
     document.title = title;
 
@@ -144,7 +157,7 @@ export function useDocumentMetadata(
 
     updateMetaTag('property', 'og:title', finalOgTitle);
     updateMetaTag('property', 'og:description', finalOgDescription);
-    updateMetaTag('property', 'og:image', image);
+    updateMetaTag('property', 'og:image', resolvedSocialImage);
     updateMetaTag('property', 'og:url', currentUrl);
     updateMetaTag('property', 'og:type', type);
     updateMetaTag('property', 'og:site_name', 'STREET THREADX.');
@@ -153,7 +166,7 @@ export function useDocumentMetadata(
     updateMetaTag('name', 'twitter:card', 'summary_large_image');
     updateMetaTag('name', 'twitter:title', finalOgTitle);
     updateMetaTag('name', 'twitter:description', finalOgDescription);
-    updateMetaTag('name', 'twitter:image', image);
+    updateMetaTag('name', 'twitter:image', resolvedSocialImage);
 
     // --- Inject Search Engine JSON-LD Rich Schema Markup ---
     try {
@@ -176,7 +189,7 @@ export function useDocumentMetadata(
         schemaData['image'] =
           selectedProduct.images && selectedProduct.images.length > 0
             ? selectedProduct.images
-            : [image];
+            : [resolvedSocialImage];
         schemaData['description'] = description;
         schemaData['sku'] = selectedProduct.sku || selectedProduct.id;
         schemaData['category'] = selectedProduct.category;
@@ -206,6 +219,7 @@ export function useDocumentMetadata(
         schemaData['name'] = 'STREET THREADX.';
         schemaData['url'] = baseUrl;
         schemaData['description'] = description;
+        schemaData['keywords'] = keywords;
         schemaData['potentialAction'] = {
           '@type': 'SearchAction',
           target: `${baseUrl}?q={search_term_string}`,

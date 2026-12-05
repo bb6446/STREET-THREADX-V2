@@ -58,17 +58,17 @@ interface StoreViewProps {
   isProductsLoading?: boolean;
 }
 
-const ProductCardSkeleton: React.FC = () => (
+const ProductCardSkeleton: React.FC<{ isDark?: boolean }> = ({ isDark = false }) => (
   <div className="flex flex-col space-y-3 animate-pulse" aria-hidden="true">
-    <div className="w-full aspect-[4/5] bg-zinc-200/80 dark:bg-zinc-900 border border-zinc-200/60 dark:border-zinc-800" />
+    <div className={`w-full aspect-[4/5] border ${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-zinc-200/80 border-zinc-200/60'}`} />
     <div className="space-y-2 pt-1">
-      <div className="h-3 w-20 bg-zinc-200/80 dark:bg-zinc-800" />
-      <div className="h-4 w-3/4 bg-zinc-200/90 dark:bg-zinc-800" />
+      <div className={`h-3 w-20 ${isDark ? 'bg-zinc-800' : 'bg-zinc-200/80'}`} />
+      <div className={`h-4 w-3/4 ${isDark ? 'bg-zinc-800' : 'bg-zinc-200/90'}`} />
       <div className="flex items-center justify-between pt-1">
-        <div className="h-4 w-16 bg-zinc-200/90 dark:bg-zinc-800" />
+        <div className={`h-4 w-16 ${isDark ? 'bg-zinc-800' : 'bg-zinc-200/90'}`} />
         <div className="flex gap-1.5">
-          <div className="w-3.5 h-3.5 rounded-full bg-zinc-200 dark:bg-zinc-800" />
-          <div className="w-3.5 h-3.5 rounded-full bg-zinc-200 dark:bg-zinc-800" />
+          <div className={`w-3.5 h-3.5 rounded-full ${isDark ? 'bg-zinc-800' : 'bg-zinc-200'}`} />
+          <div className={`w-3.5 h-3.5 rounded-full ${isDark ? 'bg-zinc-800' : 'bg-zinc-200'}`} />
         </div>
       </div>
     </div>
@@ -394,7 +394,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-10 lg:gap-8">
             {/* Hero Copy Column */}
             <div className="lg:col-span-6 space-y-6 relative z-10 text-center lg:text-left">
-              <span className="inline-block text-xs uppercase tracking-[0.22em] font-medium text-zinc-600 dark:text-zinc-400">
+              <span className={`inline-block text-xs uppercase tracking-[0.22em] font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                 Summer Essentials · Street Threadx
               </span>
 
@@ -418,7 +418,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
                   </span>
                 )}
                 <h1
-                  className="heading-font font-bold text-zinc-900 dark:text-white leading-[1.08] tracking-tight whitespace-pre-wrap"
+                  className={`heading-font font-bold leading-[1.08] tracking-tight whitespace-pre-wrap ${isDark ? 'text-white' : 'text-zinc-900'}`}
                   style={{
                     fontSize: 'clamp(2.25rem, 4.4vw, 4rem)',
                     textWrap: 'balance',
@@ -449,7 +449,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
                   </span>
                 )}
                 <p
-                  className="text-[15px] sm:text-base text-zinc-600 dark:text-zinc-400 leading-relaxed max-w-[65ch]"
+                  className={`text-[15px] sm:text-base leading-relaxed max-w-[65ch] ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}
                   style={{ color: socialSettings.siteContent?.heroSubtitleColor || undefined }}
                 >
                   {customHeroSubtitle ||
@@ -481,13 +481,17 @@ export const StoreView: React.FC<StoreViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleStoreNavigate('T-Shirts', true)}
-                  className="min-h-[46px] px-7 py-3.5 border border-zinc-900/25 dark:border-zinc-700 text-zinc-900 dark:text-white hover:border-zinc-900 dark:hover:border-white text-sm font-medium transition-colors cursor-pointer"
+                  className={`min-h-[46px] px-7 py-3.5 border text-sm font-medium transition-colors cursor-pointer ${
+                    isDark
+                      ? 'border-zinc-700 text-white hover:border-white hover:bg-zinc-900'
+                      : 'border-zinc-900/25 text-zinc-900 hover:border-zinc-900 hover:bg-white/60'
+                  }`}
                 >
                   Explore T-Shirts
                 </button>
               </div>
 
-              <div className="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-x-3 gap-y-1 text-xs text-zinc-600 dark:text-zinc-400">
+              <div className={`pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-x-3 gap-y-1 text-xs ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                 <span>240+ GSM Combed Cotton</span>
                 <span aria-hidden="true">·</span>
                 <span>24h Inside Dhaka Delivery</span>
@@ -688,17 +692,17 @@ export const StoreView: React.FC<StoreViewProps> = ({
       {/* 2. Popular T-Shirts / Drops 4-Column Grid */}
       <section className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-16 lg:py-20">
         <div className="text-center max-w-xl mx-auto mb-8 sm:mb-12 space-y-2">
-          <p className="text-xs uppercase tracking-[0.22em] text-zinc-500 dark:text-zinc-400">
+          <p className={`text-xs uppercase tracking-[0.22em] ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
             Summer Collection
           </p>
-          <h2 className="heading-font text-2xl sm:text-4xl font-bold text-zinc-900 dark:text-white tracking-tight">
+          <h2 className={`heading-font text-2xl sm:text-4xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-zinc-900'}`}>
             Popular T-Shirts
           </h2>
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-6 lg:gap-8">
           {isProductsLoading && popularProducts.length === 0
-            ? Array.from({ length: 4 }).map((_, i) => <ProductCardSkeleton key={`pop-skel-${i}`} />)
+            ? Array.from({ length: 4 }).map((_, i) => <ProductCardSkeleton key={`pop-skel-${i}`} isDark={isDark} />)
             : popularProducts.map((product) => (
                 <EditorialProductCard
                   key={`popular-${product.id}`}
@@ -723,7 +727,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-12 items-stretch">
           {/* Left Column: Portrait + Centered Statement & CTA */}
           <div className="flex flex-col justify-between gap-8">
-            <div className="w-full aspect-[4/5] overflow-hidden bg-zinc-100 dark:bg-zinc-900">
+            <div className={`w-full aspect-[4/5] overflow-hidden ${isDark ? 'bg-zinc-900' : 'bg-zinc-100'}`}>
               <motion.div style={{ y: baseCollectionImgY }} className="w-full h-full scale-[1.06]">
                 <LazyImage
                   src={EDITORIAL_ASSETS.baseTee}
@@ -736,16 +740,18 @@ export const StoreView: React.FC<StoreViewProps> = ({
             </div>
 
             <div className="text-center max-w-md mx-auto py-4 space-y-4">
-              <p className="text-xs uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">
+              <p className={`text-xs uppercase tracking-[0.2em] ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
                 Core Rotation
               </p>
-              <h3 className="heading-font text-2xl sm:text-3xl font-bold text-zinc-900 dark:text-white tracking-tight leading-snug">
+              <h3 className={`heading-font text-2xl sm:text-3xl font-bold tracking-tight leading-snug ${isDark ? 'text-white' : 'text-zinc-900'}`}>
                 The base collection - Ideal every day.
               </h3>
               <button
                 type="button"
                 onClick={() => handleStoreNavigate('T-Shirts', true)}
-                className="min-h-[44px] px-8 py-3 bg-zinc-900 dark:bg-[#0055ff] hover:bg-zinc-800 dark:hover:bg-[#0044cc] text-white text-xs sm:text-sm font-semibold tracking-wide transition-colors cursor-pointer"
+                className={`min-h-[44px] px-8 py-3 text-white text-xs sm:text-sm font-semibold tracking-wide transition-colors cursor-pointer ${
+                  isDark ? 'bg-[#0055ff] hover:bg-[#0044cc]' : 'bg-zinc-900 hover:bg-zinc-800'
+                }`}
               >
                 Shop Now
               </button>
@@ -978,23 +984,25 @@ export const StoreView: React.FC<StoreViewProps> = ({
 
           {/* Right Narrative Column */}
           <div className="lg:col-span-6 space-y-5 text-center lg:text-left lg:pl-6">
-            <p className="text-xs uppercase tracking-[0.22em] text-zinc-500 dark:text-zinc-400">
+            <p className={`text-xs uppercase tracking-[0.22em] ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
               Featured Drop
             </p>
             <h2
-              className="heading-font text-2xl sm:text-4xl font-bold text-zinc-900 dark:text-white tracking-tight"
+              className={`heading-font text-2xl sm:text-4xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-zinc-900'}`}
               style={{ textWrap: 'balance' }}
             >
               Spring Summer Collection
             </h2>
-            <p className="text-[15px] sm:text-base text-zinc-600 dark:text-zinc-400 leading-relaxed max-w-[65ch] mx-auto lg:mx-0">
+            <p className={`text-[15px] sm:text-base leading-relaxed max-w-[65ch] mx-auto lg:mx-0 ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
               Breathable single-jersey tees, relaxed boxy hoodies, and technical utility pieces designed for effortless layering from sunlit afternoons into late nights.
             </p>
             <div className="pt-2">
               <button
                 type="button"
                 onClick={() => handleStoreNavigate('NEW_ARRIVALS', true)}
-                className="min-h-[44px] px-8 py-3.5 bg-zinc-900 dark:bg-[#0055ff] hover:bg-zinc-800 dark:hover:bg-[#0044cc] text-white text-xs sm:text-sm font-semibold tracking-wide transition-colors cursor-pointer"
+                className={`min-h-[44px] px-8 py-3.5 text-white text-xs sm:text-sm font-semibold tracking-wide transition-colors cursor-pointer ${
+                  isDark ? 'bg-[#0055ff] hover:bg-[#0044cc]' : 'bg-zinc-900 hover:bg-zinc-800'
+                }`}
               >
                 See Whole Collection
               </button>
@@ -1006,17 +1014,17 @@ export const StoreView: React.FC<StoreViewProps> = ({
       {/* 6. On Sale Apparel 4-Column Grid */}
       <section className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-16">
         <div className="text-center max-w-xl mx-auto mb-8 sm:mb-12 space-y-2">
-          <p className="text-xs uppercase tracking-[0.22em] text-zinc-500 dark:text-zinc-400">
+          <p className={`text-xs uppercase tracking-[0.22em] ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
             Seasonal Offers
           </p>
-          <h2 className="heading-font text-2xl sm:text-4xl font-bold text-zinc-900 dark:text-white tracking-tight">
+          <h2 className={`heading-font text-2xl sm:text-4xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-zinc-900'}`}>
             On Sale T-Shirts &amp; Apparel
           </h2>
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-6 lg:gap-8">
           {isProductsLoading && onSaleProducts.length === 0
-            ? Array.from({ length: 4 }).map((_, i) => <ProductCardSkeleton key={`sale-skel-${i}`} />)
+            ? Array.from({ length: 4 }).map((_, i) => <ProductCardSkeleton key={`sale-skel-${i}`} isDark={isDark} />)
             : onSaleProducts.map((product) => (
                 <EditorialProductCard
                   key={`sale-${product.id}`}
@@ -1039,18 +1047,18 @@ export const StoreView: React.FC<StoreViewProps> = ({
       {/* 7. Complete Interactive Catalog Matrix (Filterable & Sortable) */}
       <section
         id="product-matrix"
-        className="max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-16 scroll-mt-24 border-t border-zinc-200 dark:border-zinc-800"
+        className={`max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-16 scroll-mt-24 border-t ${isDark ? 'border-zinc-800' : 'border-zinc-200'}`}
       >
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 pb-6 sm:pb-8 mb-8 sm:mb-10 border-b border-zinc-200 dark:border-zinc-800">
+        <div className={`flex flex-col lg:flex-row lg:items-end justify-between gap-5 pb-6 sm:pb-8 mb-8 sm:mb-10 border-b ${isDark ? 'border-zinc-800' : 'border-zinc-200'}`}>
           <div className="flex items-end justify-between gap-4">
             <div className="space-y-1.5">
-              <p className="text-xs uppercase tracking-[0.22em] text-zinc-500 dark:text-zinc-400">
+              <p className={`text-xs uppercase tracking-[0.22em] ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
                 Full Catalog
               </p>
-              <h2 className="heading-font text-2xl sm:text-3xl font-bold text-zinc-900 dark:text-white tracking-tight">
+              <h2 className={`heading-font text-2xl sm:text-3xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-zinc-900'}`}>
                 {shopFilter === 'ALL' ? 'All Essentials' : shopFilter.replace(/_/g, ' ')}
               </h2>
-              <p className="text-xs font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
+              <p className={`text-xs font-mono tabular-nums ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
                 {filteredProducts.length} product{filteredProducts.length === 1 ? '' : 's'} available
               </p>
             </div>
@@ -1060,7 +1068,11 @@ export const StoreView: React.FC<StoreViewProps> = ({
               type="button"
               onClick={() => setIsMobileFiltersOpen((prev) => !prev)}
               aria-expanded={isMobileFiltersOpen}
-              className="md:hidden min-h-[44px] px-3.5 border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white text-xs font-semibold flex items-center gap-2 shrink-0 cursor-pointer"
+              className={`md:hidden min-h-[44px] px-3.5 border text-xs font-semibold flex items-center gap-2 shrink-0 cursor-pointer ${
+                isDark
+                  ? 'border-zinc-700 bg-zinc-900 text-white'
+                  : 'border-zinc-300 bg-white text-zinc-900'
+              }`}
             >
               <SlidersHorizontal size={14} />
               <span>Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
@@ -1080,11 +1092,12 @@ export const StoreView: React.FC<StoreViewProps> = ({
                   <button
                     key={cat}
                     type="button"
+                    aria-pressed={isSelected}
                     onClick={() => handleStoreNavigate(cat, false)}
-                    className={`min-h-[44px] sm:min-h-[38px] px-4 sm:px-3.5 py-1.5 text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    className={`min-h-[44px] sm:min-h-[40px] px-4 sm:px-3.5 py-1.5 text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       isSelected
-                        ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-[#0055ff] dark:border-[#0055ff]'
-                        : 'bg-white dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 border-zinc-300 dark:border-zinc-800 hover:border-zinc-900 dark:hover:border-white'
+                        ? (isDark ? 'bg-[#0055ff] text-white border-[#0055ff]' : 'bg-zinc-900 text-white border-zinc-900')
+                        : (isDark ? 'bg-zinc-950 text-zinc-300 border-zinc-800 hover:border-white' : 'bg-white text-zinc-700 border-zinc-300 hover:border-zinc-900')
                     }`}
                   >
                     {cat === 'ALL' ? 'All' : cat}
@@ -1099,11 +1112,17 @@ export const StoreView: React.FC<StoreViewProps> = ({
                 isMobileFiltersOpen ? 'grid' : 'hidden'
               } md:flex grid-cols-1 sm:grid-cols-2 md:flex-wrap gap-2.5 items-stretch md:items-center text-xs pt-1 md:pt-0`}
             >
+              <label htmlFor="store-sort-select" className="sr-only">Sort products</label>
               <select
+                id="store-sort-select"
                 value={sortType}
                 onChange={(e) => setSortType(e.target.value)}
                 aria-label="Sort products"
-                className="min-h-[44px] md:min-h-[38px] bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-zinc-900 dark:text-white px-3 py-2 md:py-1.5 text-base sm:text-xs outline-none focus:border-zinc-900 dark:focus:border-[#0055ff] cursor-pointer"
+                className={`min-h-[44px] border px-3 py-2 text-base sm:text-xs outline-none cursor-pointer ${
+                  isDark
+                    ? 'bg-zinc-900 border-zinc-800 text-white focus:border-[#0055ff]'
+                    : 'bg-white border-zinc-300 text-zinc-900 focus:border-zinc-900'
+                }`}
               >
                 <option value="Newest">Sort: Newest</option>
                 <option value="Popularity">Sort: Popularity</option>
@@ -1112,11 +1131,17 @@ export const StoreView: React.FC<StoreViewProps> = ({
                 <option value="Best Selling">Best Selling</option>
               </select>
 
+              <label htmlFor="store-size-select" className="sr-only">Filter by size</label>
               <select
+                id="store-size-select"
                 value={sizeFilter}
                 onChange={(e) => setSizeFilter(e.target.value)}
                 aria-label="Filter by size"
-                className="min-h-[44px] md:min-h-[38px] bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-zinc-900 dark:text-white px-3 py-2 md:py-1.5 text-base sm:text-xs outline-none focus:border-zinc-900 dark:focus:border-[#0055ff] cursor-pointer"
+                className={`min-h-[44px] border px-3 py-2 text-base sm:text-xs outline-none cursor-pointer ${
+                  isDark
+                    ? 'bg-zinc-900 border-zinc-800 text-white focus:border-[#0055ff]'
+                    : 'bg-white border-zinc-300 text-zinc-900 focus:border-zinc-900'
+                }`}
               >
                 <option value="">Size: All</option>
                 <option value="XS">XS</option>
@@ -1126,11 +1151,17 @@ export const StoreView: React.FC<StoreViewProps> = ({
                 <option value="XL">XL</option>
               </select>
 
+              <label htmlFor="store-color-select" className="sr-only">Filter by color</label>
               <select
+                id="store-color-select"
                 value={colorFilter}
                 onChange={(e) => setColorFilter(e.target.value)}
                 aria-label="Filter by color"
-                className="min-h-[44px] md:min-h-[38px] bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-zinc-900 dark:text-white px-3 py-2 md:py-1.5 text-base sm:text-xs outline-none focus:border-zinc-900 dark:focus:border-[#0055ff] cursor-pointer"
+                className={`min-h-[44px] border px-3 py-2 text-base sm:text-xs outline-none cursor-pointer ${
+                  isDark
+                    ? 'bg-zinc-900 border-zinc-800 text-white focus:border-[#0055ff]'
+                    : 'bg-white border-zinc-300 text-zinc-900 focus:border-zinc-900'
+                }`}
               >
                 <option value="">Color: All</option>
                 <option value="Black">Black</option>
@@ -1140,9 +1171,14 @@ export const StoreView: React.FC<StoreViewProps> = ({
                 <option value="Blue">Blue</option>
               </select>
 
-              <div className="min-h-[44px] md:min-h-[38px] flex items-center justify-between md:justify-start gap-2.5 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 px-3 py-2 md:py-1.5 text-zinc-700 dark:text-zinc-200 font-mono tabular-nums">
-                <span>Max: ৳{priceRange.toLocaleString()}</span>
+              <div className={`min-h-[44px] flex items-center justify-between md:justify-start gap-2.5 border px-3 py-2 font-mono tabular-nums ${
+                isDark
+                  ? 'bg-zinc-900 border-zinc-800 text-zinc-200'
+                  : 'bg-white border-zinc-300 text-zinc-700'
+              }`}>
+                <label htmlFor="store-price-range">Max: ৳{priceRange.toLocaleString()}</label>
                 <input
+                  id="store-price-range"
                   type="range"
                   min="1000"
                   max="50000"
@@ -1150,7 +1186,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
                   value={priceRange}
                   onChange={(e) => setPriceRange(Number(e.target.value))}
                   aria-label="Maximum price"
-                  className="w-28 md:w-20 accent-zinc-900 dark:accent-[#0055ff] cursor-pointer"
+                  className={`w-28 md:w-20 cursor-pointer ${isDark ? 'accent-[#0055ff]' : 'accent-zinc-900'}`}
                 />
               </div>
             </div>
@@ -1160,7 +1196,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
         {isProductsLoading && filteredProducts.length === 0 ? (
           <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-6 lg:gap-8">
             {Array.from({ length: 8 }).map((_, i) => (
-              <ProductCardSkeleton key={`matrix-skel-${i}`} />
+              <ProductCardSkeleton key={`matrix-skel-${i}`} isDark={isDark} />
             ))}
           </div>
         ) : filteredProducts.length > 0 ? (
@@ -1183,14 +1219,16 @@ export const StoreView: React.FC<StoreViewProps> = ({
             ))}
           </div>
         ) : (
-          <div className="py-16 text-center space-y-4 border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950">
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+          <div className={`py-16 text-center space-y-4 border ${isDark ? 'border-zinc-800 bg-zinc-950' : 'border-zinc-200 bg-zinc-50'}`}>
+            <p className={`text-sm ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
               No products matched your current filter selection.
             </p>
             <button
               type="button"
               onClick={() => handleStoreNavigate('ALL', false)}
-              className="min-h-[40px] px-6 py-2 bg-zinc-900 dark:bg-[#0055ff] text-white text-xs font-semibold tracking-wide cursor-pointer"
+              className={`min-h-[44px] px-6 py-2 text-white text-xs font-semibold tracking-wide cursor-pointer ${
+                isDark ? 'bg-[#0055ff] hover:bg-[#0044cc]' : 'bg-zinc-900 hover:bg-zinc-800'
+              }`}
             >
               Reset All Filters
             </button>
@@ -1200,10 +1238,12 @@ export const StoreView: React.FC<StoreViewProps> = ({
 
       {/* 8. Reviews Spotlight */}
       <section className="max-w-3xl mx-auto px-4 sm:px-6 py-14 sm:py-16 text-center space-y-5">
-        <h2 className="heading-font text-2xl sm:text-3xl font-bold text-zinc-900 dark:text-white tracking-tight">
+        <h2 className={`heading-font text-2xl sm:text-3xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-zinc-900'}`}>
           Reviews
         </h2>
-        <blockquote className="text-base sm:text-lg font-medium text-zinc-800 dark:text-zinc-200 underline decoration-zinc-400 dark:decoration-zinc-600 underline-offset-4 leading-relaxed">
+        <blockquote className={`text-base sm:text-lg font-medium underline underline-offset-4 leading-relaxed ${
+          isDark ? 'text-zinc-200 decoration-zinc-600' : 'text-zinc-800 decoration-zinc-400'
+        }`}>
           &ldquo;{featuredReview.comment}&rdquo;
         </blockquote>
         <div className="flex flex-col items-center gap-2 pt-1">
@@ -1215,12 +1255,12 @@ export const StoreView: React.FC<StoreViewProps> = ({
                 className={
                   star <= featuredReview.rating
                     ? 'fill-amber-400 text-amber-400'
-                    : 'text-zinc-300 dark:text-zinc-700'
+                    : (isDark ? 'text-zinc-700' : 'text-zinc-300')
                 }
               />
             ))}
           </div>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 font-medium">
+          <p className={`text-xs font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
             {featuredReview.author}
           </p>
         </div>
@@ -1232,14 +1272,14 @@ export const StoreView: React.FC<StoreViewProps> = ({
           <button
             type="button"
             onClick={() => handleStoreNavigate('T-Shirts', true)}
-            className="group relative aspect-[4/3] overflow-hidden bg-zinc-100 dark:bg-zinc-900 text-left cursor-pointer border border-zinc-200 dark:border-zinc-800"
+            className={`group relative aspect-[4/3] overflow-hidden text-left cursor-pointer border ${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-zinc-100 border-zinc-200'}`}
           >
             <LazyImage
               src={EDITORIAL_ASSETS.categoryMen}
               fallbackSrc={EDITORIAL_ASSETS.categoryMen}
               alt="T-Shirts category showcase"
               referrerPolicy="no-referrer"
-              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transform-none"
             />
             <div
               className={`absolute inset-x-4 bottom-4 backdrop-blur-sm py-3.5 px-4 text-center border ${
@@ -1260,14 +1300,14 @@ export const StoreView: React.FC<StoreViewProps> = ({
           <button
             type="button"
             onClick={() => handleStoreNavigate('Hoodies', true)}
-            className="group relative aspect-[4/3] overflow-hidden bg-zinc-100 dark:bg-zinc-900 text-left cursor-pointer border border-zinc-200 dark:border-zinc-800"
+            className={`group relative aspect-[4/3] overflow-hidden text-left cursor-pointer border ${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-zinc-100 border-zinc-200'}`}
           >
             <LazyImage
               src={EDITORIAL_ASSETS.categoryWomen}
               fallbackSrc={EDITORIAL_ASSETS.categoryWomen}
               alt="Hoodies & Sweaters category showcase"
               referrerPolicy="no-referrer"
-              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transform-none"
             />
             <div
               className={`absolute inset-x-4 bottom-4 backdrop-blur-sm py-3.5 px-4 text-center border ${

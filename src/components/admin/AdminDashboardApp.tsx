@@ -33,14 +33,22 @@ import {
   Star,
   UserX,
   Printer,
+  Percent,
+  Globe,
+  RotateCcw,
 } from 'lucide-react';
 import { DiscountCode, Order, Product, Review } from '../../../types';
 import {
   StoreConfig,
   DEFAULT_STORE_CONFIG,
+  DEFAULT_GLOBAL_SEO_DESCRIPTION,
+  DEFAULT_GLOBAL_OG_IMAGE_URL,
+  DEFAULT_GLOBAL_SEO_KEYWORDS,
   WhatsAppTemplate,
   WhatsAppTemplateCategory,
   isValidFacebookPixelId,
+  isValidSeoOgImageUrl,
+  normalizeSeoKeywords,
 } from '../../services/storeConfigService';
 import {
   BootstrapSummary,
@@ -54,6 +62,10 @@ import { AdminLeadsTab } from './AdminLeadsTab';
 import { PrintableInvoiceModal } from './PrintableInvoiceModal';
 import { WhatsAppTemplatesManager } from './WhatsAppTemplatesManager';
 import { WhatsAppQuickReplyModal, WhatsAppReplyTarget } from './WhatsAppQuickReplyModal';
+import {
+  BulkPriceAdjustmentModal,
+  getProductRegularPrice,
+} from './BulkPriceAdjustmentModal';
 import { useStoreSettings } from '../../../hooks/useStoreSettings';
 import { useTheme } from '../../../hooks/useTheme';
 import { logOut } from '../../lib/firebase';
@@ -225,6 +237,9 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({
   const [lowStockOnly, setLowStockOnly] = useState(false);
   const [busyProductId, setBusyProductId] = useState<string | null>(null);
   const [previousStockCache, setPreviousStockCache] = useState<Record<string, number>>({});
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
+  const [isBulkPriceModalOpen, setIsBulkPriceModalOpen] = useState(false);
+  const selectAllCheckboxRef = useRef<HTMLInputElement | null>(null);
 
   // Product Add/Edit Modal State
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
@@ -254,11 +269,13 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({
     text: string;
   } | null>(null);
   const [copiedAdminUid, setCopiedAdminUid] = useState(false);
+  const [seoOgPreviewError, setSeoOgPreviewError] = useState(false);
   const [bootstrapSummary, setBootstrapSummary] = useState<BootstrapSummary | null>(null);
 
   // Sync settings form when storeConfig loads from D1
   useEffect(() => {
     setSettingsForm(storeConfig);
+    setSeoOgPreviewError(false);
   }, [storeConfig]);
 
   const reloadProducts = async () => {
@@ -432,6 +449,65 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({
       );
     });
   }, [products, productSearch, productCategoryFilter, lowStockOnly]);
+
+  // Multi-select state derived values for Bulk Price Adjustment
+  const selectedProductIdSet = useMemo(
+    () => new Set(selectedProductIds),
+    [selectedProductIds]
+  );
+
+  const selectedProducts = useMemo(
+    () => products.filter((p) => selectedProductIdSet.has(p.id)),
+    [products, selectedProductIdSet]
+  );
+
+  const visibleSelectedCount = useMemo(
+    () => filteredProducts.filter((p) => selectedProductIdSet.has(p.id)).length,
+    [filteredProducts, selectedProductIdSet]
+  );
+
+  const allVisibleSelected =
+    filteredProducts.length > 0 && visibleSelectedCount === filteredProducts.length;
+  const someVisibleSelected =
+    visibleSelectedCount > 0 && visibleSelectedCount < filteredProducts.length;
+
+  useEffect(() => {
+    if (selectAllCheckboxRef.current) {
+      selectAllCheckboxRef.current.indeterminate = someVisibleSelected;
+    }
+  }, [someVisibleSelected]);
+
+  useEffect(() => {
+    setSelectedProductIds((prev) => {
+      if (prev.length === 0) return prev;
+      const validIds = new Set(products.map((p) => p.id));
+      const next = prev.filter((id) => validIds.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [products]);
+
+  const toggleProductSelection = (productId: string) => {
+    setSelectedProductIds((prev) =>
+      prev.includes(productId)
+        ? prev.filter((id) => id !== productId)
+        : [...prev, productId]
+    );
+  };
+
+  const toggleSelectAllVisible = () => {
+    if (filteredProducts.length === 0) return;
+    const visibleIds = filteredProducts.map((p) => p.id);
+    if (allVisibleSelected) {
+      const visibleSet = new Set(visibleIds);
+      setSelectedProductIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+    } else {
+      setSelectedProductIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
+    }
+  };
+
+  const clearProductSelection = () => {
+    setSelectedProductIds([]);
+  };
 
   // --- Handlers ---
   const handleLoadMoreOrders = async () => {
@@ -749,21 +825,40 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({
       return;
     }
 
+    const trimmedOgUrl = (settingsForm.ogImageUrl || '').trim();
+    if (!isValidSeoOgImageUrl(trimmedOgUrl)) {
+      setSettingsFeedback({
+        type: 'error',
+        text: 'OpenGraph Image URL must be a valid https://, http://, or root-relative (/...) URL.',
+      });
+      return;
+    }
+
+    const preparedConfig: StoreConfig = {
+      ...settingsForm,
+      seoDescription:
+        (settingsForm.seoDescription || '').trim().slice(0, 320) ||
+        DEFAULT_GLOBAL_SEO_DESCRIPTION,
+      ogImageUrl: trimmedOgUrl || DEFAULT_GLOBAL_OG_IMAGE_URL,
+      seoKeywords:
+        normalizeSeoKeywords(settingsForm.seoKeywords || '') ||
+        DEFAULT_GLOBAL_SEO_KEYWORDS,
+    };
+
     setIsSavingSettings(true);
     try {
-      const saved = await saveStoreConfig(settingsForm);
+      const saved = await saveStoreConfig(preparedConfig);
       setSettingsForm(saved);
+      setSeoOgPreviewError(false);
       setSettingsFeedback({
         type: 'success',
-        text: 'Store configuration saved to settings/storeConfig and synced live to the storefront.',
+        text: 'Store settings and Global SEO metadata saved and synced live to the storefront.',
       });
       showToast('Store settings saved live');
     } catch (err: any) {
       setSettingsFeedback({
         type: 'error',
-        text: err?.message?.includes('PERMISSION_DENIED')
-          ? 'Firestore denied writing settings/storeConfig. Confirm your UID matches firestore.rules.'
-          : 'Failed to save store settings.',
+        text: err?.message || 'Failed to save store settings.',
       });
     } finally {
       setIsSavingSettings(false);
@@ -1817,7 +1912,7 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => setLowStockOnly((prev) => !prev)}
@@ -1828,6 +1923,28 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({
                     }`}
                   >
                     Low Stock Only ({analytics.lowStockCount})
+                  </button>
+                  <button
+                    type="button"
+                    disabled={selectedProducts.length === 0}
+                    onClick={() => setIsBulkPriceModalOpen(true)}
+                    title={
+                      selectedProducts.length === 0
+                        ? 'Select products below to bulk adjust regular prices'
+                        : `Bulk adjust regular prices for ${selectedProducts.length} selected product(s)`
+                    }
+                    className={`min-h-[40px] px-3.5 text-xs font-semibold border transition-colors inline-flex items-center gap-1.5 whitespace-nowrap ${
+                      selectedProducts.length > 0
+                        ? isDark
+                          ? 'border-white bg-white text-zinc-900 hover:bg-zinc-200 cursor-pointer'
+                          : 'border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800 cursor-pointer'
+                        : isDark
+                          ? 'border-zinc-800 bg-zinc-950 text-zinc-500 cursor-not-allowed'
+                          : 'border-zinc-200 bg-zinc-50 text-zinc-400 cursor-not-allowed'
+                    }`}
+                  >
+                    <Percent className="w-3.5 h-3.5" />
+                    Bulk Price{selectedProducts.length > 0 ? ` (${selectedProducts.length})` : ''}
                   </button>
                   <button
                     type="button"
@@ -1871,18 +1988,99 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({
                 </div>
               ) : (
                 <div className="bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 divide-y divide-zinc-200 dark:divide-zinc-800">
+                  {/* Bulk Selection Bar */}
+                  <div
+                    className={`px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 ${
+                      isDark ? 'bg-zinc-950/80 text-zinc-200' : 'bg-zinc-50 text-zinc-800'
+                    }`}
+                  >
+                    <label className="inline-flex items-center gap-2.5 min-h-[40px] pr-2 text-xs font-medium cursor-pointer select-none">
+                      <input
+                        ref={selectAllCheckboxRef}
+                        type="checkbox"
+                        checked={allVisibleSelected}
+                        onChange={toggleSelectAllVisible}
+                        aria-label="Select all visible products"
+                        className="w-4 h-4 accent-zinc-900 dark:accent-white cursor-pointer"
+                      />
+                      <span>
+                        Select all visible ({filteredProducts.length})
+                      </span>
+                    </label>
+
+                    {selectedProducts.length > 0 ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-mono tabular-nums font-semibold">
+                          {selectedProducts.length} selected
+                        </span>
+                        <button
+                          type="button"
+                          onClick={clearProductSelection}
+                          className={`min-h-[36px] px-3 text-xs font-medium border transition-colors cursor-pointer ${
+                            isDark
+                              ? 'border-zinc-700 text-zinc-300 hover:bg-zinc-800'
+                              : 'border-zinc-300 text-zinc-700 hover:bg-zinc-200/70'
+                          }`}
+                        >
+                          Clear
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsBulkPriceModalOpen(true)}
+                          className={`min-h-[36px] px-3.5 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                            isDark
+                              ? 'bg-white text-zinc-900 hover:bg-zinc-200'
+                              : 'bg-zinc-900 text-white hover:bg-zinc-800'
+                          }`}
+                        >
+                          <Percent className="w-3.5 h-3.5" />
+                          Bulk Adjust Price ({selectedProducts.length})
+                        </button>
+                      </div>
+                    ) : (
+                      <span
+                        className={`text-xs ${
+                          isDark ? 'text-zinc-400' : 'text-zinc-500'
+                        }`}
+                      >
+                        Select products to bulk update regular prices
+                      </span>
+                    )}
+                  </div>
+
                   {filteredProducts.map((product) => {
                     const isOut = (product.stock || 0) <= 0;
                     const isLow = !isOut && (product.stock || 0) <= 5;
                     const isBusy = busyProductId === product.id;
+                    const isSelected = selectedProductIdSet.has(product.id);
+                    const hasDiscount = Boolean(
+                      product.originalPrice && product.originalPrice > product.price
+                    );
+                    const regularPrice = getProductRegularPrice(product);
 
                     return (
                       <div
                         key={product.id}
-                        className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/30 transition-colors"
+                        className={`p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors ${
+                          isSelected
+                            ? isDark
+                              ? 'bg-zinc-900/70'
+                              : 'bg-zinc-50'
+                            : 'hover:bg-zinc-50/70 dark:hover:bg-zinc-900/30'
+                        }`}
                       >
-                        {/* Thumbnail + Info */}
-                        <div className="flex items-center gap-3.5 min-w-0">
+                        {/* Selection Checkbox + Thumbnail + Info */}
+                        <div className="flex items-center gap-3 min-w-0">
+                          <label className="min-w-[44px] min-h-[44px] -ml-2 flex items-center justify-center shrink-0 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleProductSelection(product.id)}
+                              aria-label={`Select ${product.name}`}
+                              className="w-4 h-4 accent-zinc-900 dark:accent-white cursor-pointer"
+                            />
+                          </label>
+
                           <div className="w-14 h-16 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shrink-0 overflow-hidden">
                             {product.images?.[0] ? (
                               <img
@@ -1908,12 +2106,18 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-zinc-500 dark:text-zinc-400">
                               <span>{product.category}</span>
                               <span aria-hidden="true">·</span>
-                              <span className="font-mono tabular-nums font-semibold text-zinc-900 dark:text-zinc-200">
-                                ৳{product.price.toLocaleString()}
-                              </span>
-                              {product.originalPrice && product.originalPrice > product.price && (
-                                <span className="font-mono tabular-nums line-through text-zinc-400">
-                                  ৳{product.originalPrice.toLocaleString()}
+                              {hasDiscount ? (
+                                <>
+                                  <span className="font-mono tabular-nums font-semibold text-zinc-900 dark:text-zinc-200">
+                                    Sale ৳{product.price.toLocaleString()}
+                                  </span>
+                                  <span className="font-mono tabular-nums line-through text-zinc-400">
+                                    Reg ৳{regularPrice.toLocaleString()}
+                                  </span>
+                                </>
+                              ) : (
+                                <span className="font-mono tabular-nums font-semibold text-zinc-900 dark:text-zinc-200">
+                                  Reg ৳{regularPrice.toLocaleString()}
                                 </span>
                               )}
                               <span aria-hidden="true">·</span>
@@ -2237,7 +2441,7 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({
                 </div>
 
                 {/* Facebook Pixel ID */}
-                <div className="space-y-3">
+                <div className="space-y-3 pb-6 border-b border-zinc-200 dark:border-zinc-800">
                   <div>
                     <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
                       Meta / Facebook Pixel ID
@@ -2265,6 +2469,184 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({
                       ? `Pixel ${settingsForm.facebookPixelId} will track PageView events on storefront visits.`
                       : 'Leave blank to disable Meta Pixel tracking.'}
                   </p>
+                </div>
+
+                {/* Global SEO & OpenGraph Metadata */}
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h2 className="text-sm font-semibold text-zinc-900 dark:text-white flex items-center gap-2">
+                        <Globe className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
+                        Global SEO &amp; OpenGraph Metadata
+                      </h2>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                        Dynamically updates default search descriptions, keywords, and social share cards via <code className="font-mono">useDocumentMetadata</code>.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSeoOgPreviewError(false);
+                        setSettingsForm((prev) => ({
+                          ...prev,
+                          seoDescription: DEFAULT_GLOBAL_SEO_DESCRIPTION,
+                          ogImageUrl: DEFAULT_GLOBAL_OG_IMAGE_URL,
+                          seoKeywords: DEFAULT_GLOBAL_SEO_KEYWORDS,
+                        }));
+                        showToast('Restored default SEO values (save to apply)');
+                      }}
+                      className="min-h-[36px] px-3 py-1.5 border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      Reset Defaults
+                    </button>
+                  </div>
+
+                  {/* Site Description */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="admin-seo-description"
+                        className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+                      >
+                        Global Site Description
+                      </label>
+                      <span
+                        className={`text-[11px] font-mono tabular-nums ${
+                          (settingsForm.seoDescription || '').trim().length > 160
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-zinc-500 dark:text-zinc-400'
+                        }`}
+                      >
+                        {(settingsForm.seoDescription || '').trim().length} / 160 optimal (max 320)
+                      </span>
+                    </div>
+                    <textarea
+                      id="admin-seo-description"
+                      rows={3}
+                      maxLength={320}
+                      value={settingsForm.seoDescription}
+                      onChange={(e) =>
+                        setSettingsForm((prev) => ({
+                          ...prev,
+                          seoDescription: e.target.value,
+                        }))
+                      }
+                      placeholder={DEFAULT_GLOBAL_SEO_DESCRIPTION}
+                      className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-sm text-zinc-900 dark:text-white focus:outline-none focus:border-zinc-900 dark:focus:border-white resize-y min-h-[84px]"
+                    />
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      Recommended 120–160 characters for clean Google &amp; social snippet display. Leave empty to fall back to the built-in brand summary.
+                    </p>
+                  </div>
+
+                  {/* OpenGraph Image URL */}
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="admin-seo-og-image"
+                      className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+                    >
+                      OpenGraph Share Image URL
+                    </label>
+                    <input
+                      id="admin-seo-og-image"
+                      type="text"
+                      maxLength={500}
+                      value={settingsForm.ogImageUrl}
+                      onChange={(e) => {
+                        setSeoOgPreviewError(false);
+                        setSettingsForm((prev) => ({
+                          ...prev,
+                          ogImageUrl: e.target.value,
+                        }));
+                      }}
+                      placeholder={DEFAULT_GLOBAL_OG_IMAGE_URL}
+                      className={`w-full min-h-[44px] px-3.5 py-2 bg-zinc-50 dark:bg-zinc-950 border text-sm font-mono text-zinc-900 dark:text-white focus:outline-none ${
+                        !isValidSeoOgImageUrl(settingsForm.ogImageUrl)
+                          ? 'border-rose-500 focus:border-rose-500'
+                          : 'border-zinc-200 dark:border-zinc-800 focus:border-zinc-900 dark:focus:border-white'
+                      }`}
+                    />
+                    {!isValidSeoOgImageUrl(settingsForm.ogImageUrl) ? (
+                      <p className="text-xs text-rose-600 dark:text-rose-400">
+                        Enter a valid <code className="font-mono">https://</code>, <code className="font-mono">http://</code>, or root-relative (<code className="font-mono">/path.jpg</code>) image URL.
+                      </p>
+                    ) : (
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                        Used for <code className="font-mono">og:image</code> and <code className="font-mono">twitter:image</code> when sharing storefront links (recommended 1200×630px).
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Global Keywords */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="admin-seo-keywords"
+                        className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+                      >
+                        Global Keywords (Comma-Separated)
+                      </label>
+                      <span className="text-[11px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
+                        {
+                          (settingsForm.seoKeywords || '')
+                            .split(',')
+                            .map((k) => k.trim())
+                            .filter(Boolean).length
+                        }{' '}
+                        / 25 keywords
+                      </span>
+                    </div>
+                    <input
+                      id="admin-seo-keywords"
+                      type="text"
+                      maxLength={320}
+                      value={settingsForm.seoKeywords}
+                      onChange={(e) =>
+                        setSettingsForm((prev) => ({
+                          ...prev,
+                          seoKeywords: e.target.value,
+                        }))
+                      }
+                      placeholder={DEFAULT_GLOBAL_SEO_KEYWORDS}
+                      className="w-full min-h-[44px] px-3.5 py-2 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-sm text-zinc-900 dark:text-white focus:outline-none focus:border-zinc-900 dark:focus:border-white"
+                    />
+                  </div>
+
+                  {/* Live Search & Social Card Preview */}
+                  <div className="p-4 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-3">
+                    <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      Live Search &amp; OpenGraph Preview
+                    </p>
+                    <div className="flex flex-col sm:flex-row gap-4 items-start">
+                      <div className="w-full sm:w-36 aspect-[1.91/1] bg-zinc-200 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 overflow-hidden shrink-0 flex items-center justify-center">
+                        {isValidSeoOgImageUrl(settingsForm.ogImageUrl) && !seoOgPreviewError ? (
+                          <img
+                            src={(settingsForm.ogImageUrl || '').trim() || DEFAULT_GLOBAL_OG_IMAGE_URL}
+                            alt="OpenGraph share card preview"
+                            onError={() => setSeoOgPreviewError(true)}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex flex-col items-center justify-center gap-1 p-2 text-center text-[11px] text-zinc-500 dark:text-zinc-400">
+                            <ImageIcon className="w-4 h-4" />
+                            <span>Image unavailable</span>
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <p className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400 truncate">
+                          {typeof window !== 'undefined' ? window.location.origin : 'https://streetthreadx.store'}
+                        </p>
+                        <p className="text-sm font-semibold text-zinc-900 dark:text-white truncate">
+                          STREET THREADX. | Premium Minimalist Streetwear
+                        </p>
+                        <p className="text-xs text-zinc-600 dark:text-zinc-400 line-clamp-2 leading-relaxed">
+                          {(settingsForm.seoDescription || '').trim() || DEFAULT_GLOBAL_SEO_DESCRIPTION}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="pt-2 flex justify-end">
@@ -2858,6 +3240,26 @@ export const AdminDashboardApp: React.FC<AdminDashboardAppProps> = ({
         templates={storeConfig.whatsappTemplates || DEFAULT_STORE_CONFIG.whatsappTemplates}
         onClose={() => setWaReplyTarget(null)}
         onManageTemplates={() => setActiveTab('settings')}
+        showToast={showToast}
+      />
+
+      {/* Bulk Regular Price Adjustment Modal */}
+      <BulkPriceAdjustmentModal
+        isOpen={isBulkPriceModalOpen}
+        selectedProducts={selectedProducts}
+        isDark={isDark}
+        onClose={() => setIsBulkPriceModalOpen(false)}
+        onRemoveProduct={(productId) =>
+          setSelectedProductIds((prev) => prev.filter((id) => id !== productId))
+        }
+        onSuccess={({ updatedProducts, failedCount }) => {
+          const updatedMap = new Map(updatedProducts.map((p) => [p.id, p]));
+          setProducts((prev) => prev.map((item) => updatedMap.get(item.id) || item));
+          if (failedCount === 0) {
+            setSelectedProductIds([]);
+          }
+          reloadProducts();
+        }}
         showToast={showToast}
       />
     </div>

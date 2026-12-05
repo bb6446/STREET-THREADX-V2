@@ -58,20 +58,20 @@ const CustomSpendingTooltip: React.FC<any> = ({ active, payload, isDarkMode }) =
       <div className={`p-3 border shadow-2xl font-mono text-[10px] space-y-1.5 min-w-[200px] ${
         isDarkMode ? 'bg-zinc-950/95 border-[#0055ff]/40 text-white shadow-black/80' : 'bg-white border-zinc-300 text-zinc-900'
       }`}>
-        <div className="font-bold border-b border-zinc-800 pb-1 flex items-center justify-between gap-4">
+        <div className={`font-bold border-b pb-1 flex items-center justify-between gap-4 ${isDarkMode ? 'border-zinc-800' : 'border-zinc-200'}`}>
           <span className="uppercase text-[#0055ff]">{data.month}</span>
-          <span className="text-[8.5px] text-zinc-400">{data.yearMonth}</span>
+          <span className={`text-[8.5px] ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>{data.yearMonth}</span>
         </div>
         <div className="flex justify-between gap-4">
-          <span className="text-zinc-400">Monthly Spending:</span>
-          <span className="font-bold text-white">৳{Number(data.spending).toLocaleString()}</span>
+          <span className={isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}>Monthly Spending:</span>
+          <span className={`font-bold ${isDarkMode ? 'text-white' : 'text-zinc-900'}`}>৳{Number(data.spending).toLocaleString()}</span>
         </div>
         <div className="flex justify-between gap-4">
-          <span className="text-zinc-400">Cumulative Total:</span>
-          <span className="font-bold text-emerald-400">৳{Number(data.cumulative).toLocaleString()}</span>
+          <span className={isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}>Cumulative Total:</span>
+          <span className={`font-bold ${isDarkMode ? 'text-emerald-400' : 'text-emerald-700'}`}>৳{Number(data.cumulative).toLocaleString()}</span>
         </div>
-        <div className="flex justify-between gap-4 pt-1 border-t border-zinc-800/60 text-[9px]">
-          <span className="text-zinc-400">Orders:</span>
+        <div className={`flex justify-between gap-4 pt-1 border-t text-[9px] ${isDarkMode ? 'border-zinc-800/60' : 'border-zinc-200'}`}>
+          <span className={isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}>Orders:</span>
           <span className="font-bold text-[#0055ff]">{data.count} order{data.count !== 1 ? 's' : ''}</span>
         </div>
       </div>
@@ -108,6 +108,7 @@ const CustomerProfile: React.FC<Props> = ({
   const [errorMsg, setErrorMsg] = useState('');
 
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [nameValidationError, setNameValidationError] = useState('');
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
   const [editingNotesOrderId, setEditingNotesOrderId] = useState<string | null>(null);
@@ -721,7 +722,8 @@ const CustomerProfile: React.FC<Props> = ({
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editName.trim()) {
-      setErrorMsg('Entity Name is required.');
+      setNameValidationError('Entity Name is required.');
+      setErrorMsg('Please enter your name before saving.');
       return;
     }
     if (!editEmail.trim()) {
@@ -729,6 +731,7 @@ const CustomerProfile: React.FC<Props> = ({
       return;
     }
 
+    setNameValidationError('');
     setIsSaving(true);
     setErrorMsg('');
     setSuccessMsg('');
@@ -973,11 +976,12 @@ const CustomerProfile: React.FC<Props> = ({
   }, [customerOrders, spendingTimeframe]);
 
   return (
-    <div className={`min-h-screen ${isDarkMode ? 'bg-[#020202] text-white' : 'bg-white text-black'}`}>
-      <div className="max-w-5xl mx-auto px-6 py-12 md:py-20 animate-in fade-in duration-500">
+    <div className={`min-h-screen overflow-x-clip pb-24 md:pb-12 ${isDarkMode ? 'bg-[#020202] text-white' : 'bg-white text-black'}`}>
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 md:py-20 animate-in fade-in duration-500">
         <button 
+          type="button"
           onClick={onNavigateBack}
-          className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] mb-12 hover:text-[#0055ff] transition-colors"
+          className="flex items-center gap-2 min-h-[44px] text-[10px] font-black uppercase tracking-[0.2em] mb-10 hover:text-[#0055ff] transition-colors cursor-pointer"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -988,21 +992,21 @@ const CustomerProfile: React.FC<Props> = ({
         <h1 className="text-4xl md:text-5xl font-black heading-font italic uppercase tracking-tighter mb-4">
           Identity_Records
         </h1>
-        <p className="text-zinc-500 font-mono text-xs mb-12 uppercase">
+        <p className={`font-mono text-xs mb-12 uppercase ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>
           Welcome back, {customerInfo.name ? customerInfo.name.split(' ')[0] : 'User'}
         </p>
 
         {successMsg && (
-          <div className="mb-6 bg-emerald-500/10 border border-emerald-500/30 p-4 text-emerald-500 text-[10px] font-black uppercase tracking-widest text-center animate-pulse">
+          <div role="status" className={`mb-6 bg-emerald-500/10 border border-emerald-500/30 p-4 text-[10px] font-black uppercase tracking-widest text-center ${isDarkMode ? 'text-emerald-400' : 'text-emerald-700'}`}>
             {successMsg}
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-12">
           {/* Profile Sidebar */}
           <div className="lg:col-span-1 space-y-6">
-            <div className={`p-6 border ${isDarkMode ? 'bg-zinc-900/30 border-zinc-800' : 'bg-zinc-50 border-zinc-200'}`}>
-              <h2 className="text-sm font-black uppercase tracking-widest border-b border-zinc-800 pb-4 mb-4">
+            <div className={`p-5 sm:p-6 border ${isDarkMode ? 'bg-zinc-900/30 border-zinc-800' : 'bg-zinc-50 border-zinc-200'}`}>
+              <h2 className={`text-sm font-black uppercase tracking-widest border-b pb-4 mb-4 ${isDarkMode ? 'border-zinc-800 text-white' : 'border-zinc-200 text-zinc-900'}`}>
                 Profile_Data
               </h2>
               
@@ -1014,11 +1018,11 @@ const CustomerProfile: React.FC<Props> = ({
                         loading="lazy"
                         src={customerInfo.profileImage} 
                         alt="Profile" 
-                        className="w-24 h-24 rounded-full object-cover border-2 border-zinc-800"
+                        className={`w-24 h-24 rounded-full object-cover border-2 ${isDarkMode ? 'border-zinc-800' : 'border-zinc-300'}`}
                         referrerPolicy="no-referrer"
                       />
                     ) : (
-                      <div className="w-24 h-24 rounded-full bg-zinc-900 border-2 border-zinc-800 flex items-center justify-center text-zinc-500 text-2xl font-bold uppercase">
+                      <div className={`w-24 h-24 rounded-full border-2 flex items-center justify-center text-2xl font-bold uppercase ${isDarkMode ? 'bg-zinc-900 border-zinc-800 text-zinc-400' : 'bg-zinc-200 border-zinc-300 text-zinc-700'}`}>
                         {customerInfo.name ? customerInfo.name.charAt(0) : 'U'}
                       </div>
                     )}
@@ -1056,38 +1060,42 @@ const CustomerProfile: React.FC<Props> = ({
                     )}
                   </div>
                   
-                  <div className="pt-6 mt-6 border-t border-zinc-800">
+                  <div className={`pt-6 mt-6 border-t ${isDarkMode ? 'border-zinc-800' : 'border-zinc-200'}`}>
                     <button 
+                      type="button"
                       onClick={() => {
                         setErrorMsg('');
+                        setNameValidationError('');
                         setIsEditing(true);
                       }}
-                      className="w-full bg-[#0055ff] hover:bg-white hover:text-black text-white text-[10px] font-black uppercase tracking-[0.2em] py-4 transition-all"
+                      className={`w-full min-h-[46px] bg-[#0055ff] text-white text-[10px] font-black uppercase tracking-[0.2em] py-3.5 transition-all cursor-pointer ${
+                        isDarkMode ? 'hover:bg-white hover:text-black' : 'hover:bg-zinc-900 hover:text-white'
+                      }`}
                     >
                       Edit_Identity_Details
                     </button>
                   </div>
                 </>
               ) : (
-                <form onSubmit={handleSaveProfile} className="space-y-4">
+                <form onSubmit={handleSaveProfile} noValidate className="space-y-4">
                   {errorMsg && (
-                    <div className="bg-rose-500/10 border border-rose-500/30 p-3 text-rose-500 text-[9px] font-black uppercase tracking-widest text-center">
+                    <div role="alert" className={`bg-rose-500/10 border border-rose-500/30 p-3 text-[10px] font-black uppercase tracking-wider text-center ${isDarkMode ? 'text-rose-400' : 'text-rose-700'}`}>
                       {errorMsg}
                     </div>
                   )}
 
-                  <div className="flex flex-col items-center justify-center space-y-4 mb-4 pb-4 border-b border-zinc-800/60">
+                  <div className={`flex flex-col items-center justify-center space-y-4 mb-4 pb-4 border-b ${isDarkMode ? 'border-zinc-800/60' : 'border-zinc-200'}`}>
                     <div className="relative group">
                       {editProfileImage ? (
                         <img 
                           loading="lazy"
                           src={editProfileImage} 
                           alt="Profile Preview" 
-                          className="w-24 h-24 rounded-full object-cover border-2 border-zinc-800 transition-all duration-300 group-hover:border-[#0055ff]"
+                          className={`w-24 h-24 rounded-full object-cover border-2 transition-all duration-300 group-hover:border-[#0055ff] ${isDarkMode ? 'border-zinc-800' : 'border-zinc-300'}`}
                           referrerPolicy="no-referrer"
                         />
                       ) : (
-                        <div className="w-24 h-24 rounded-full bg-zinc-900 border-2 border-zinc-800 flex items-center justify-center text-zinc-500 text-2xl font-bold uppercase transition-all duration-300 group-hover:border-[#0055ff]">
+                        <div className={`w-24 h-24 rounded-full border-2 flex items-center justify-center text-2xl font-bold uppercase transition-all duration-300 group-hover:border-[#0055ff] ${isDarkMode ? 'bg-zinc-900 border-zinc-800 text-zinc-400' : 'bg-zinc-200 border-zinc-300 text-zinc-700'}`}>
                           {editName ? editName.charAt(0) : 'U'}
                         </div>
                       )}
@@ -1099,7 +1107,7 @@ const CustomerProfile: React.FC<Props> = ({
                           <span>UPLOADING TO STORAGE</span>
                           <span>{uploadProgress}%</span>
                         </div>
-                        <div className="w-full h-1.5 bg-zinc-950 border border-zinc-800 rounded-full overflow-hidden">
+                        <div className={`w-full h-1.5 border rounded-full overflow-hidden ${isDarkMode ? 'bg-zinc-950 border-zinc-800' : 'bg-zinc-200 border-zinc-300'}`}>
                           <div 
                             className="h-full bg-[#0055ff] transition-all duration-300 ease-out shadow-[0_0_8px_rgba(0,85,255,0.5)]"
                             style={{ width: `${uploadProgress}%` }}
@@ -1111,12 +1119,16 @@ const CustomerProfile: React.FC<Props> = ({
                     {/* Interaction Actions */}
                     <div className="flex flex-col gap-2 w-full text-center">
                       <div className="flex flex-wrap justify-center gap-2">
-                        <label className="cursor-pointer text-zinc-400 hover:text-white text-[10px] font-black uppercase tracking-widest transition-colors flex items-center gap-1.5 border border-zinc-800/80 hover:border-zinc-700 bg-zinc-900/20 px-3 py-2">
+                        <label className={`cursor-pointer min-h-[44px] text-[10px] font-black uppercase tracking-widest transition-colors inline-flex items-center justify-center gap-1.5 border px-4 py-2 ${
+                          isDarkMode
+                            ? 'text-zinc-300 hover:text-white border-zinc-800 hover:border-zinc-600 bg-zinc-900/40'
+                            : 'text-zinc-800 hover:text-black border-zinc-300 hover:border-zinc-900 bg-white'
+                        }`}>
                           <span>{isUploadingImage ? 'Uploading...' : 'Upload Image'}</span>
                           <input 
                             type="file" 
                             accept="image/*" 
-                            className="hidden" 
+                            className="sr-only" 
                             onChange={handleProfileImageUpload}
                             disabled={isUploadingImage}
                           />
@@ -1125,67 +1137,122 @@ const CustomerProfile: React.FC<Props> = ({
                     </div>
                   </div>
 
-                  <div className="space-y-1">
-                    <label className="text-[9px] font-black uppercase text-zinc-500">Legal Entity Name</label>
+                  <div className="space-y-1.5">
+                    <label htmlFor="edit-profile-name" className={`block text-[10px] font-black uppercase tracking-wider ${isDarkMode ? 'text-zinc-400' : 'text-zinc-700'}`}>
+                      Legal Entity Name <span className="text-rose-500">*</span>
+                    </label>
                     <input 
+                      id="edit-profile-name"
                       type="text"
-                      className="w-full bg-zinc-900/50 border border-zinc-800 px-3 py-2 text-xs font-bold text-white outline-none focus:border-[#0055ff] transition-all uppercase"
+                      aria-invalid={!!nameValidationError}
+                      aria-describedby={nameValidationError ? 'edit-profile-name-error' : undefined}
+                      className={`w-full min-h-[46px] border px-3 py-2.5 text-base sm:text-sm font-bold outline-none transition-all uppercase ${
+                        nameValidationError
+                          ? 'border-rose-500 focus:border-rose-500'
+                          : isDarkMode
+                          ? 'bg-zinc-900/60 border-zinc-800 text-white placeholder-zinc-500 focus:border-[#0055ff]'
+                          : 'bg-white border-zinc-300 text-zinc-900 placeholder-zinc-400 focus:border-[#0055ff]'
+                      }`}
                       value={editName}
-                      onChange={(e) => setEditName(e.target.value)}
+                      onChange={(e) => {
+                        setEditName(e.target.value);
+                        if (nameValidationError) setNameValidationError('');
+                        if (errorMsg) setErrorMsg('');
+                      }}
                       placeholder="FULL NAME"
                     />
+                    {nameValidationError && (
+                      <p id="edit-profile-name-error" role="alert" className={`text-[11px] font-medium ${isDarkMode ? 'text-rose-400' : 'text-rose-700'}`}>
+                        {nameValidationError}
+                      </p>
+                    )}
                   </div>
 
-                  <div className="space-y-1">
-                    <label className="text-[9px] font-black uppercase text-zinc-500">Network Email (Gmail)</label>
+                  <div className="space-y-1.5">
+                    <label htmlFor="edit-profile-email" className={`block text-[10px] font-black uppercase tracking-wider ${isDarkMode ? 'text-zinc-400' : 'text-zinc-700'}`}>
+                      Network Email (Gmail)
+                    </label>
                     <input 
+                      id="edit-profile-email"
                       type="email"
-                      className="w-full bg-zinc-900/50 border border-zinc-800 px-3 py-2 text-xs font-bold text-white outline-none focus:border-[#0055ff] transition-all uppercase opacity-60"
+                      className={`w-full min-h-[46px] border px-3 py-2.5 text-base sm:text-sm font-bold outline-none transition-all uppercase opacity-65 cursor-not-allowed ${
+                        isDarkMode
+                          ? 'bg-zinc-900/40 border-zinc-800 text-zinc-300'
+                          : 'bg-zinc-100 border-zinc-300 text-zinc-600'
+                      }`}
                       value={editEmail}
                       disabled
                       placeholder="EMAIL@DOMAIN.COM"
                     />
-                    <span className="text-[8px] text-zinc-600 block lowercase">authenticated email is readonly</span>
+                    <span className={`text-[9px] block lowercase ${isDarkMode ? 'text-zinc-500' : 'text-zinc-600'}`}>authenticated email is readonly</span>
                   </div>
 
-                  <div className="space-y-1">
-                    <label className="text-[9px] font-black uppercase text-zinc-500">Phone Contact</label>
+                  <div className="space-y-1.5">
+                    <label htmlFor="edit-profile-phone" className={`block text-[10px] font-black uppercase tracking-wider ${isDarkMode ? 'text-zinc-400' : 'text-zinc-700'}`}>
+                      Phone Contact
+                    </label>
                     <input 
+                      id="edit-profile-phone"
                       type="tel"
-                      className="w-full bg-zinc-900/50 border border-zinc-800 px-3 py-2 text-xs font-bold text-white outline-none focus:border-[#0055ff] transition-all uppercase"
+                      className={`w-full min-h-[46px] border px-3 py-2.5 text-base sm:text-sm font-bold outline-none transition-all uppercase ${
+                        isDarkMode
+                          ? 'bg-zinc-900/60 border-zinc-800 text-white placeholder-zinc-500 focus:border-[#0055ff]'
+                          : 'bg-white border-zinc-300 text-zinc-900 placeholder-zinc-400 focus:border-[#0055ff]'
+                      }`}
                       value={editPhone}
                       onChange={(e) => setEditPhone(e.target.value)}
                       placeholder="+8801XXXXXXXXX"
                     />
                   </div>
 
-                  <div className="space-y-1">
-                    <label className="text-[9px] font-black uppercase text-zinc-500">Shipping Address</label>
+                  <div className="space-y-1.5">
+                    <label htmlFor="edit-profile-address" className={`block text-[10px] font-black uppercase tracking-wider ${isDarkMode ? 'text-zinc-400' : 'text-zinc-700'}`}>
+                      Shipping Address
+                    </label>
                     <textarea 
+                      id="edit-profile-address"
                       rows={2}
-                      className="w-full bg-zinc-900/50 border border-zinc-800 px-3 py-2 text-xs font-bold text-white outline-none focus:border-[#0055ff] transition-all uppercase resize-none"
+                      className={`w-full border px-3 py-2.5 text-base sm:text-sm font-bold outline-none transition-all uppercase resize-none ${
+                        isDarkMode
+                          ? 'bg-zinc-900/60 border-zinc-800 text-white placeholder-zinc-500 focus:border-[#0055ff]'
+                          : 'bg-white border-zinc-300 text-zinc-900 placeholder-zinc-400 focus:border-[#0055ff]'
+                      }`}
                       value={editAddress}
                       onChange={(e) => setEditAddress(e.target.value)}
                       placeholder="STREET, SECTOR, AREA DETAILS"
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="space-y-1">
-                      <label className="text-[9px] font-black uppercase text-zinc-500">City / District</label>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="space-y-1.5">
+                      <label htmlFor="edit-profile-city" className={`block text-[10px] font-black uppercase tracking-wider ${isDarkMode ? 'text-zinc-400' : 'text-zinc-700'}`}>
+                        City / District
+                      </label>
                       <input 
+                        id="edit-profile-city"
                         type="text"
-                        className="w-full bg-zinc-900/50 border border-zinc-800 px-3 py-2 text-xs font-bold text-white outline-none focus:border-[#0055ff] transition-all uppercase"
+                        className={`w-full min-h-[46px] border px-3 py-2.5 text-base sm:text-sm font-bold outline-none transition-all uppercase ${
+                          isDarkMode
+                            ? 'bg-zinc-900/60 border-zinc-800 text-white placeholder-zinc-500 focus:border-[#0055ff]'
+                            : 'bg-white border-zinc-300 text-zinc-900 placeholder-zinc-400 focus:border-[#0055ff]'
+                        }`}
                         value={editCity}
                         onChange={(e) => setEditCity(e.target.value)}
                         placeholder="DHAKA"
                       />
                     </div>
-                    <div className="space-y-1">
-                      <label className="text-[9px] font-black uppercase text-zinc-500">ZIP / Postal</label>
+                    <div className="space-y-1.5">
+                      <label htmlFor="edit-profile-zip" className={`block text-[10px] font-black uppercase tracking-wider ${isDarkMode ? 'text-zinc-400' : 'text-zinc-700'}`}>
+                        ZIP / Postal
+                      </label>
                       <input 
+                        id="edit-profile-zip"
                         type="text"
-                        className="w-full bg-zinc-900/50 border border-zinc-800 px-3 py-2 text-xs font-bold text-white outline-none focus:border-[#0055ff] transition-all uppercase"
+                        className={`w-full min-h-[46px] border px-3 py-2.5 text-base sm:text-sm font-bold outline-none transition-all uppercase ${
+                          isDarkMode
+                            ? 'bg-zinc-900/60 border-zinc-800 text-white placeholder-zinc-500 focus:border-[#0055ff]'
+                            : 'bg-white border-zinc-300 text-zinc-900 placeholder-zinc-400 focus:border-[#0055ff]'
+                        }`}
                         value={editZip}
                         onChange={(e) => setEditZip(e.target.value)}
                         placeholder="1200"
@@ -1193,30 +1260,45 @@ const CustomerProfile: React.FC<Props> = ({
                     </div>
                   </div>
 
-                  <div className="space-y-1">
-                    <label className="text-[9px] font-black uppercase text-zinc-500">Other Details / Notes</label>
+                  <div className="space-y-1.5">
+                    <label htmlFor="edit-profile-notes" className={`block text-[10px] font-black uppercase tracking-wider ${isDarkMode ? 'text-zinc-400' : 'text-zinc-700'}`}>
+                      Other Details / Notes
+                    </label>
                     <textarea 
+                      id="edit-profile-notes"
                       rows={2}
-                      className="w-full bg-zinc-900/50 border border-zinc-800 px-3 py-2 text-xs font-bold text-white outline-none focus:border-[#0055ff] transition-all uppercase resize-none"
+                      className={`w-full border px-3 py-2.5 text-base sm:text-sm font-bold outline-none transition-all uppercase resize-none ${
+                        isDarkMode
+                          ? 'bg-zinc-900/60 border-zinc-800 text-white placeholder-zinc-500 focus:border-[#0055ff]'
+                          : 'bg-white border-zinc-300 text-zinc-900 placeholder-zinc-400 focus:border-[#0055ff]'
+                      }`}
                       value={editNotes}
                       onChange={(e) => setEditNotes(e.target.value)}
                       placeholder="STYLE PREFERENCES, SIZING OR INSTR."
                     />
                   </div>
 
-                  <div className="pt-2 grid grid-cols-2 gap-2">
+                  <div className="pt-2 grid grid-cols-2 gap-2.5">
                     <button 
                       type="button"
-                      onClick={() => setIsEditing(false)}
-                      className="w-full border border-zinc-850 hover:bg-zinc-900 text-zinc-500 hover:text-white py-3 text-[10px] font-black uppercase tracking-[0.1em] transition-colors"
-                      disabled={isSaving}
+                      onClick={() => {
+                        setIsEditing(false);
+                        setErrorMsg('');
+                        setNameValidationError('');
+                      }}
+                      className={`w-full min-h-[46px] border py-3 text-[10px] font-black uppercase tracking-[0.1em] transition-colors cursor-pointer disabled:opacity-50 ${
+                        isDarkMode
+                          ? 'border-zinc-800 text-zinc-400 hover:bg-zinc-900 hover:text-white'
+                          : 'border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900'
+                      }`}
+                      disabled={isSaving || isUploadingImage}
                     >
                       Cancel
                     </button>
                     <button 
                       type="submit"
-                      className="w-full bg-emerald-500 hover:bg-emerald-600 text-white py-3 text-[10px] font-black uppercase tracking-[0.1em] transition-colors"
-                      disabled={isSaving}
+                      className="w-full min-h-[46px] bg-emerald-600 hover:bg-emerald-700 text-white py-3 text-[10px] font-black uppercase tracking-[0.1em] transition-colors cursor-pointer disabled:opacity-50"
+                      disabled={isSaving || isUploadingImage}
                     >
                       {isSaving ? 'Saving...' : 'Save'}
                     </button>
@@ -1561,33 +1643,36 @@ const CustomerProfile: React.FC<Props> = ({
               className={`p-6 border ${isDarkMode ? 'bg-zinc-900/30 border-zinc-800' : 'bg-zinc-50 border-zinc-200'} space-y-6 relative overflow-hidden`}
             >
               {/* Header Title, Tier Badge and Timeframe Selectors */}
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-800/80 pb-4">
+              <div className={`flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4 ${isDarkMode ? 'border-zinc-800/80' : 'border-zinc-200'}`}>
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <Activity className="w-4 h-4 text-[#0055ff]" />
-                    <h2 className="text-xs font-black uppercase tracking-widest text-white">
+                    <h2 className={`text-xs font-black uppercase tracking-widest ${isDarkMode ? 'text-white' : 'text-zinc-900'}`}>
                       Historical Spending Trends Over Time
                     </h2>
                     <span className={`px-2 py-0.5 text-[8.5px] font-mono font-bold uppercase tracking-wider ${tierInfo.badge}`}>
                       {tierInfo.name}
                     </span>
                   </div>
-                  <p className="text-[10px] text-zinc-400 font-mono">
+                  <p className={`text-[10px] font-mono ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>
                     Visual historical audit of your cumulative lifestyle orders and purchasing momentum.
                   </p>
                 </div>
 
                 {/* Timeframe Buttons */}
-                <div className="flex items-center gap-1 p-1 bg-black/60 border border-zinc-800 self-start md:self-auto">
+                <div className={`flex flex-wrap items-center gap-1 p-1 border self-start md:self-auto ${isDarkMode ? 'bg-black/60 border-zinc-800' : 'bg-white border-zinc-300'}`}>
                   {(['3M', '6M', '1Y', 'ALL'] as const).map(tf => (
                     <button
                       key={tf}
                       type="button"
                       onClick={() => setSpendingTimeframe(tf)}
-                      className={`px-3 py-1 text-[9px] font-mono font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                      aria-pressed={spendingTimeframe === tf}
+                      className={`min-h-[38px] px-3 py-1 text-[9px] font-mono font-bold uppercase tracking-wider transition-all cursor-pointer ${
                         spendingTimeframe === tf
                           ? 'bg-[#0055ff] text-white shadow-[0_0_10px_rgba(0,85,255,0.4)]'
-                          : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
+                          : isDarkMode
+                          ? 'text-zinc-400 hover:text-white hover:bg-zinc-800'
+                          : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100'
                       }`}
                       data-testid={`timeframe-${tf}`}
                     >
@@ -1604,38 +1689,38 @@ const CustomerProfile: React.FC<Props> = ({
                     <span className="text-[8.5px] font-black uppercase tracking-wider">Total Spent</span>
                     <DollarSign className="w-3.5 h-3.5 text-[#0055ff]" />
                   </div>
-                  <div className="text-lg font-black text-white tracking-tight">৳{totalSpent.toLocaleString()}</div>
+                  <div className={`text-lg font-black tracking-tight tabular-nums ${isDarkMode ? 'text-white' : 'text-zinc-900'}`}>৳{totalSpent.toLocaleString()}</div>
                   <div className="text-[8px] text-zinc-500 font-mono">Lifetime expenditure</div>
                 </div>
 
                 <div className={`p-4 border ${isDarkMode ? 'bg-black/50 border-zinc-800' : 'bg-white border-zinc-200'} space-y-1`}>
                   <div className="flex items-center justify-between text-zinc-500">
                     <span className="text-[8.5px] font-black uppercase tracking-wider">Peak Month</span>
-                    <Award className="w-3.5 h-3.5 text-amber-400" />
+                    <Award className="w-3.5 h-3.5 text-amber-500" />
                   </div>
-                  <div className="text-lg font-black text-amber-400 tracking-tight">
+                  <div className={`text-lg font-black tracking-tight tabular-nums ${isDarkMode ? 'text-amber-400' : 'text-amber-600'}`}>
                     ৳{highestSpendingMonth.amount.toLocaleString()}
                   </div>
-                  <div className="text-[8px] text-zinc-400 font-mono truncate">{highestSpendingMonth.month || 'None recorded'}</div>
+                  <div className={`text-[8px] font-mono truncate ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>{highestSpendingMonth.month || 'None recorded'}</div>
                 </div>
 
                 <div className={`p-4 border ${isDarkMode ? 'bg-black/50 border-zinc-800' : 'bg-white border-zinc-200'} space-y-1`}>
                   <div className="flex items-center justify-between text-zinc-500">
                     <span className="text-[8.5px] font-black uppercase tracking-wider">Avg Order Value</span>
-                    <TrendingUp className="w-3.5 h-3.5 text-purple-400" />
+                    <TrendingUp className="w-3.5 h-3.5 text-purple-500" />
                   </div>
-                  <div className="text-lg font-black text-purple-400 tracking-tight">৳{averageOrderValue.toLocaleString()}</div>
+                  <div className={`text-lg font-black tracking-tight tabular-nums ${isDarkMode ? 'text-purple-400' : 'text-purple-700'}`}>৳{averageOrderValue.toLocaleString()}</div>
                   <div className="text-[8px] text-zinc-500 font-mono">{activeOrderCount} total orders</div>
                 </div>
 
                 <div className={`p-4 border ${isDarkMode ? 'bg-black/50 border-zinc-800' : 'bg-white border-zinc-200'} space-y-1`}>
                   <div className="flex items-center justify-between text-zinc-500">
                     <span className="text-[8.5px] font-black uppercase tracking-wider">Growth Velocity</span>
-                    <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+                    <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
                   </div>
-                  <div className={`text-lg font-black tracking-tight ${
-                    latestMonthGrowth === null ? 'text-zinc-400' :
-                    latestMonthGrowth >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                  <div className={`text-lg font-black tracking-tight tabular-nums ${
+                    latestMonthGrowth === null ? 'text-zinc-500' :
+                    latestMonthGrowth >= 0 ? (isDarkMode ? 'text-emerald-400' : 'text-emerald-700') : (isDarkMode ? 'text-rose-400' : 'text-rose-700')
                   }`}>
                     {latestMonthGrowth === null ? '0%' : (latestMonthGrowth > 0 ? `+${latestMonthGrowth}%` : `${latestMonthGrowth}%`)}
                   </div>
@@ -1644,10 +1729,10 @@ const CustomerProfile: React.FC<Props> = ({
               </div>
 
               {/* Main Spending Trends Visualization Component */}
-              <div className={`p-5 border ${isDarkMode ? 'bg-black/40 border-zinc-800' : 'bg-white border-zinc-200'} space-y-4`}>
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-800/60">
+              <div className={`p-4 sm:p-5 border ${isDarkMode ? 'bg-black/40 border-zinc-800' : 'bg-white border-zinc-200'} space-y-4`}>
+                <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b ${isDarkMode ? 'border-zinc-800/60' : 'border-zinc-200'}`}>
                   <div>
-                    <h3 className="text-[10px] font-black uppercase tracking-widest text-zinc-300 flex items-center gap-2">
+                    <h3 className={`text-[10px] font-black uppercase tracking-widest flex items-center gap-2 ${isDarkMode ? 'text-zinc-300' : 'text-zinc-800'}`}>
                       <BarChart2 className="w-3.5 h-3.5 text-[#0055ff]" />
                       <span>Historical Expenditure Trajectory ({spendingTimeframe})</span>
                     </h3>
@@ -1657,14 +1742,15 @@ const CustomerProfile: React.FC<Props> = ({
                   </div>
 
                   {/* Chart Style Switcher */}
-                  <div className="flex items-center gap-1 p-0.5 bg-zinc-950 border border-zinc-800">
+                  <div className={`flex flex-wrap items-center gap-1 p-0.5 border ${isDarkMode ? 'bg-zinc-950 border-zinc-800' : 'bg-zinc-50 border-zinc-300'}`}>
                     <button
                       type="button"
                       onClick={() => setSpendingChartType('cumulative')}
-                      className={`px-2.5 py-1 text-[8.5px] font-mono font-bold uppercase transition-all cursor-pointer ${
+                      aria-pressed={spendingChartType === 'cumulative'}
+                      className={`min-h-[36px] px-2.5 py-1 text-[8.5px] font-mono font-bold uppercase transition-all cursor-pointer ${
                         spendingChartType === 'cumulative'
                           ? 'bg-[#0055ff] text-white'
-                          : 'text-zinc-400 hover:text-white'
+                          : isDarkMode ? 'text-zinc-400 hover:text-white' : 'text-zinc-600 hover:text-zinc-900'
                       }`}
                       data-testid="chart-type-cumulative"
                     >
@@ -1673,10 +1759,11 @@ const CustomerProfile: React.FC<Props> = ({
                     <button
                       type="button"
                       onClick={() => setSpendingChartType('monthly')}
-                      className={`px-2.5 py-1 text-[8.5px] font-mono font-bold uppercase transition-all cursor-pointer ${
+                      aria-pressed={spendingChartType === 'monthly'}
+                      className={`min-h-[36px] px-2.5 py-1 text-[8.5px] font-mono font-bold uppercase transition-all cursor-pointer ${
                         spendingChartType === 'monthly'
                           ? 'bg-[#0055ff] text-white'
-                          : 'text-zinc-400 hover:text-white'
+                          : isDarkMode ? 'text-zinc-400 hover:text-white' : 'text-zinc-600 hover:text-zinc-900'
                       }`}
                       data-testid="chart-type-monthly"
                     >
@@ -1685,10 +1772,11 @@ const CustomerProfile: React.FC<Props> = ({
                     <button
                       type="button"
                       onClick={() => setSpendingChartType('dual')}
-                      className={`px-2.5 py-1 text-[8.5px] font-mono font-bold uppercase transition-all cursor-pointer ${
+                      aria-pressed={spendingChartType === 'dual'}
+                      className={`min-h-[36px] px-2.5 py-1 text-[8.5px] font-mono font-bold uppercase transition-all cursor-pointer ${
                         spendingChartType === 'dual'
                           ? 'bg-[#0055ff] text-white'
-                          : 'text-zinc-400 hover:text-white'
+                          : isDarkMode ? 'text-zinc-400 hover:text-white' : 'text-zinc-600 hover:text-zinc-900'
                       }`}
                       data-testid="chart-type-dual"
                     >
@@ -1856,24 +1944,24 @@ const CustomerProfile: React.FC<Props> = ({
             {/* Price Drop Alerts Subscriptions Section */}
             <div
               id="customer-price-alerts-section"
-              className={`p-6 border ${isDarkMode ? 'bg-zinc-900/30 border-zinc-800' : 'bg-zinc-50 border-zinc-200'} space-y-4`}
+              className={`p-5 sm:p-6 border ${isDarkMode ? 'bg-zinc-900/30 border-zinc-800' : 'bg-zinc-50 border-zinc-200'} space-y-4`}
             >
-              <div className="flex items-center justify-between border-b border-zinc-800/80 pb-3">
+              <div className={`flex items-center justify-between border-b pb-3 ${isDarkMode ? 'border-zinc-800/80' : 'border-zinc-200'}`}>
                 <div className="flex items-center gap-2">
                   <BellRing className="w-4 h-4 text-[#0055ff]" />
                   <h2 className="text-sm font-black uppercase tracking-widest">
                     Price_Drop_Alerts
                   </h2>
                 </div>
-                <span className="text-[10px] font-mono text-zinc-400">
+                <span className={`text-[10px] font-mono ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>
                   {priceAlerts.filter(a => a.status === 'ACTIVE').length} active
                 </span>
               </div>
 
               {priceAlerts.length === 0 ? (
-                <div className="text-center py-8 border border-dashed border-zinc-800">
-                  <Bell className="w-5 h-5 text-zinc-600 mx-auto mb-2" />
-                  <p className="text-xs text-zinc-400">
+                <div className={`text-center py-8 px-4 border border-dashed ${isDarkMode ? 'border-zinc-800' : 'border-zinc-300 bg-white'}`}>
+                  <Bell className="w-5 h-5 text-zinc-500 mx-auto mb-2" />
+                  <p className={`text-xs ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>
                     No price drop alerts configured yet. Click "Notify Me" next to any product price to watch for drops.
                   </p>
                 </div>
@@ -1897,16 +1985,16 @@ const CustomerProfile: React.FC<Props> = ({
                               src={liveProduct?.images?.[0] || alert.productImage}
                               alt={alert.productName}
                               referrerPolicy="no-referrer"
-                              className="w-12 h-12 object-cover border border-zinc-800 shrink-0"
+                              className={`w-12 h-12 object-cover border shrink-0 ${isDarkMode ? 'border-zinc-800' : 'border-zinc-200'}`}
                             />
                           )}
                           <div className="min-w-0">
-                            <p className="text-xs font-bold uppercase truncate text-white">
+                            <p className={`text-xs font-bold uppercase truncate ${isDarkMode ? 'text-white' : 'text-zinc-900'}`}>
                               {liveProduct?.name || alert.productName}
                             </p>
-                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-zinc-400 mt-1 tabular-nums">
-                              <span>Current: <strong className="text-white">৳{livePrice.toLocaleString()}</strong></span>
-                              <span>Target: <strong className="text-[#4da6ff]">≤ ৳{alert.targetPrice.toLocaleString()}</strong></span>
+                            <div className={`flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono mt-1 tabular-nums ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                              <span>Current: <strong className={isDarkMode ? 'text-white' : 'text-zinc-900'}>৳{livePrice.toLocaleString()}</strong></span>
+                              <span>Target: <strong className={isDarkMode ? 'text-[#4da6ff]' : 'text-[#0055ff]'}>≤ ৳{alert.targetPrice.toLocaleString()}</strong></span>
                             </div>
                           </div>
                         </div>
@@ -1915,8 +2003,8 @@ const CustomerProfile: React.FC<Props> = ({
                           <span
                             className={`text-[10px] font-black uppercase px-2.5 py-1 whitespace-nowrap ${
                               isTriggered
-                                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                                : 'bg-[#0055ff]/15 text-[#4da6ff] border border-[#0055ff]/30'
+                                ? (isDarkMode ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' : 'bg-emerald-50 text-emerald-700 border border-emerald-200')
+                                : (isDarkMode ? 'bg-[#0055ff]/15 text-[#4da6ff] border border-[#0055ff]/30' : 'bg-blue-50 text-[#0055ff] border border-blue-200')
                             }`}
                           >
                             {isTriggered ? 'Email Sent' : 'Watching'}
@@ -1925,7 +2013,9 @@ const CustomerProfile: React.FC<Props> = ({
                             type="button"
                             disabled={removingAlertId === alert.id}
                             onClick={() => handleRemovePriceAlert(alert.id)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-rose-500/30 text-rose-400 hover:bg-rose-500 hover:text-white text-[10px] font-bold uppercase tracking-wider transition-colors whitespace-nowrap disabled:opacity-50"
+                            className={`min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 border border-rose-500/40 hover:bg-rose-600 hover:text-white text-[10px] font-bold uppercase tracking-wider transition-colors whitespace-nowrap disabled:opacity-50 cursor-pointer ${
+                              isDarkMode ? 'text-rose-400' : 'text-rose-700 bg-rose-50/60'
+                            }`}
                             title="Remove price drop alert"
                           >
                             <Trash2 size={12} />
@@ -1942,24 +2032,24 @@ const CustomerProfile: React.FC<Props> = ({
             {/* Size Restock Alerts Subscriptions Section */}
             <div
               id="customer-restock-alerts-section"
-              className={`p-6 border ${isDarkMode ? 'bg-zinc-900/30 border-zinc-800' : 'bg-zinc-50 border-zinc-200'} space-y-4`}
+              className={`p-5 sm:p-6 border ${isDarkMode ? 'bg-zinc-900/30 border-zinc-800' : 'bg-zinc-50 border-zinc-200'} space-y-4`}
             >
-              <div className="flex items-center justify-between border-b border-zinc-800/80 pb-3">
+              <div className={`flex items-center justify-between border-b pb-3 ${isDarkMode ? 'border-zinc-800/80' : 'border-zinc-200'}`}>
                 <div className="flex items-center gap-2">
                   <PackageCheck className="w-4 h-4 text-[#0055ff]" />
                   <h2 className="text-sm font-black uppercase tracking-widest">
                     Size_Restock_Alerts
                   </h2>
                 </div>
-                <span className="text-[10px] font-mono text-zinc-400">
+                <span className={`text-[10px] font-mono ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>
                   {restockAlerts.filter(a => a.status === 'ACTIVE').length} active
                 </span>
               </div>
 
               {restockAlerts.length === 0 ? (
-                <div className="text-center py-8 border border-dashed border-zinc-800">
-                  <Bell className="w-5 h-5 text-zinc-600 mx-auto mb-2" />
-                  <p className="text-xs text-zinc-400">
+                <div className={`text-center py-8 px-4 border border-dashed ${isDarkMode ? 'border-zinc-800' : 'border-zinc-300 bg-white'}`}>
+                  <Bell className="w-5 h-5 text-zinc-500 mx-auto mb-2" />
+                  <p className={`text-xs ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>
                     No size restock alerts configured yet. Click "Notify Me When Back in Stock" on any sold-out size.
                   </p>
                 </div>
@@ -1985,25 +2075,25 @@ const CustomerProfile: React.FC<Props> = ({
                               src={liveProduct?.images?.[0] || alert.productImage}
                               alt={alert.productName}
                               referrerPolicy="no-referrer"
-                              className="w-12 h-12 object-cover border border-zinc-800 shrink-0"
+                              className={`w-12 h-12 object-cover border shrink-0 ${isDarkMode ? 'border-zinc-800' : 'border-zinc-200'}`}
                             />
                           )}
                           <div className="min-w-0">
-                            <p className="text-xs font-bold uppercase truncate text-white">
+                            <p className={`text-xs font-bold uppercase truncate ${isDarkMode ? 'text-white' : 'text-zinc-900'}`}>
                               {liveProduct?.name || alert.productName}
                             </p>
-                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-zinc-400 mt-1 tabular-nums">
+                            <div className={`flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono mt-1 tabular-nums ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>
                               <span>
-                                Size: <strong className="text-[#4da6ff]">{alert.size}</strong>
+                                Size: <strong className={isDarkMode ? 'text-[#4da6ff]' : 'text-[#0055ff]'}>{alert.size}</strong>
                               </span>
                               {alert.color && (
                                 <span>
-                                  Color: <strong className="text-white">{alert.color}</strong>
+                                  Color: <strong className={isDarkMode ? 'text-white' : 'text-zinc-900'}>{alert.color}</strong>
                                 </span>
                               )}
                               <span>
                                 Availability:{' '}
-                                <strong className={liveSizeStock > 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                                <strong className={liveSizeStock > 0 ? (isDarkMode ? 'text-emerald-400' : 'text-emerald-700') : (isDarkMode ? 'text-rose-400' : 'text-rose-700')}>
                                   {liveSizeStock > 0 ? `${liveSizeStock} in stock` : 'Sold out'}
                                 </strong>
                               </span>
@@ -2015,8 +2105,8 @@ const CustomerProfile: React.FC<Props> = ({
                           <span
                             className={`text-[10px] font-black uppercase px-2.5 py-1 whitespace-nowrap ${
                               isNotified
-                                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                                : 'bg-[#0055ff]/15 text-[#4da6ff] border border-[#0055ff]/30'
+                                ? (isDarkMode ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' : 'bg-emerald-50 text-emerald-700 border border-emerald-200')
+                                : (isDarkMode ? 'bg-[#0055ff]/15 text-[#4da6ff] border border-[#0055ff]/30' : 'bg-blue-50 text-[#0055ff] border border-blue-200')
                             }`}
                           >
                             {isNotified ? 'Restocked · Email Sent' : 'Watching'}
@@ -2025,7 +2115,9 @@ const CustomerProfile: React.FC<Props> = ({
                             type="button"
                             disabled={removingRestockAlertId === alert.id}
                             onClick={() => handleRemoveRestockAlert(alert.id)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-rose-500/30 text-rose-400 hover:bg-rose-500 hover:text-white text-[10px] font-bold uppercase tracking-wider transition-colors whitespace-nowrap disabled:opacity-50"
+                            className={`min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 border border-rose-500/40 hover:bg-rose-600 hover:text-white text-[10px] font-bold uppercase tracking-wider transition-colors whitespace-nowrap disabled:opacity-50 cursor-pointer ${
+                              isDarkMode ? 'text-rose-400' : 'text-rose-700 bg-rose-50/60'
+                            }`}
                             title="Remove size restock alert"
                           >
                             <Trash2 size={12} />
@@ -2041,14 +2133,14 @@ const CustomerProfile: React.FC<Props> = ({
 
             <h2
               id="customer-order-history-section"
-              className="text-sm font-black uppercase tracking-widest border-b border-zinc-800 pb-4"
+              className={`text-sm font-black uppercase tracking-widest border-b pb-4 ${isDarkMode ? 'border-zinc-800 text-white' : 'border-zinc-200 text-zinc-900'}`}
             >
               Order_History
             </h2>
             
             {customerOrders.length === 0 ? (
-              <div className="text-center py-20 border border-dashed border-zinc-800">
-                <p className="text-[10px] font-black uppercase opacity-40">No_Orders_Found</p>
+              <div className={`text-center py-20 border border-dashed ${isDarkMode ? 'border-zinc-800' : 'border-zinc-300 bg-zinc-50'}`}>
+                <p className="text-[10px] font-black uppercase opacity-60">No_Orders_Found</p>
               </div>
             ) : (
               <div className="space-y-6">
@@ -2154,30 +2246,30 @@ const CustomerProfile: React.FC<Props> = ({
                             const currentStepIdx = isDelivered ? 2 : isShipped ? 1 : isCancelled ? -1 : 0;
 
                             return (
-                              <div key={idx} className="flex flex-col gap-2 mb-4 p-3 border border-zinc-800/60 bg-black/20 last:mb-0">
+                              <div key={idx} className={`flex flex-col gap-2 mb-4 p-3 border last:mb-0 ${isDarkMode ? 'border-zinc-800/60 bg-black/20' : 'border-zinc-200 bg-zinc-50/70'}`}>
                                 <div className="flex justify-between items-center text-xs">
                                   <div className="flex items-center gap-2">
                                     <span className="font-bold">{item.quantity}x</span>
                                     <span className="font-black uppercase tracking-tight">{item.name} {item.variant && <span className="text-[10px] opacity-60 font-medium">({item.variant.size} / {item.variant.color})</span>}</span>
                                   </div>
-                                  <div className="font-bold opacity-70 font-mono">
+                                  <div className="font-bold opacity-80 font-mono">
                                     ৳{(item.price * item.quantity).toLocaleString()}
                                   </div>
                                 </div>
 
                                 {/* Item Status Journey Progress Bar */}
                                 <div className="mt-1 space-y-1 w-full">
-                                  <div className="flex items-center justify-between text-[8.5px] font-bold uppercase tracking-wider text-zinc-400">
+                                  <div className={`flex items-center justify-between text-[8.5px] font-bold uppercase tracking-wider ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>
                                     <span className="flex items-center gap-1">
                                       <span>Item Status:</span>
-                                      <span className={isDelivered ? 'text-emerald-400' : isShipped ? 'text-[#0055ff]' : isCancelled ? 'text-rose-400' : 'text-amber-400'}>
+                                      <span className={isDelivered ? (isDarkMode ? 'text-emerald-400' : 'text-emerald-700') : isShipped ? 'text-[#0055ff]' : isCancelled ? (isDarkMode ? 'text-rose-400' : 'text-rose-700') : (isDarkMode ? 'text-amber-400' : 'text-amber-700')}>
                                         {normStatus}
                                       </span>
                                     </span>
                                     <span className="font-mono">{progressPercent}%</span>
                                   </div>
 
-                                  <div className="relative w-full h-1.5 bg-zinc-800/80 rounded-full overflow-hidden">
+                                  <div className={`relative w-full h-1.5 rounded-full overflow-hidden ${isDarkMode ? 'bg-zinc-800/80' : 'bg-zinc-200'}`}>
                                     <div
                                       className={`absolute top-0 left-0 h-full transition-all duration-500 rounded-full ${progressColor}`}
                                       style={{ width: `${progressPercent}%` }}
@@ -2194,7 +2286,7 @@ const CustomerProfile: React.FC<Props> = ({
                                             reached ? (isDarkMode ? 'text-zinc-200 font-bold' : 'text-zinc-950 font-bold') : 'opacity-40'
                                           }`}
                                         >
-                                          <span className={`w-1.5 h-1.5 rounded-full ${reached ? progressColor : 'bg-zinc-700'}`} />
+                                          <span className={`w-1.5 h-1.5 rounded-full ${reached ? progressColor : (isDarkMode ? 'bg-zinc-700' : 'bg-zinc-300')}`} />
                                           {step.label}
                                         </span>
                                       );
@@ -2203,7 +2295,7 @@ const CustomerProfile: React.FC<Props> = ({
                                 </div>
 
                                 {product?.description && (
-                                  <p className="text-[10px] text-zinc-500 italic leading-relaxed border-l border-zinc-800 pl-3 ml-1 mt-1">
+                                  <p className={`text-[10px] italic leading-relaxed border-l pl-3 ml-1 mt-1 ${isDarkMode ? 'text-zinc-400 border-zinc-800' : 'text-zinc-600 border-zinc-300'}`}>
                                     {product.description.length > 120 ? product.description.substring(0, 120) + '...' : product.description}
                                   </p>
                                 )}
@@ -2215,15 +2307,18 @@ const CustomerProfile: React.FC<Props> = ({
                         {/* Order Notes */}
                         <div className={`mt-2 pt-4 border-t ${isDarkMode ? 'border-zinc-800' : 'border-zinc-200'}`}>
                           <div className="flex items-center justify-between mb-2">
-                            <span className="text-[10px] font-black uppercase text-zinc-500 tracking-widest">Order Notes</span>
+                            <label htmlFor={`order-notes-${order.id}`} className={`text-[10px] font-black uppercase tracking-widest ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                              Order Notes
+                            </label>
                             {editingNotesOrderId !== order.id && (
                               <button
+                                type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setEditingNotesOrderId(order.id);
                                   setEditingNotesText(order.notes || '');
                                 }}
-                                className="text-[9px] uppercase tracking-widest text-[#0055ff] hover:text-white transition-colors"
+                                className={`min-h-[40px] px-2 text-[10px] font-bold uppercase tracking-widest text-[#0055ff] transition-colors cursor-pointer ${isDarkMode ? 'hover:text-white' : 'hover:text-zinc-900'}`}
                               >
                                 {order.notes ? 'Edit Notes' : '+ Add Notes'}
                               </button>
@@ -2231,35 +2326,42 @@ const CustomerProfile: React.FC<Props> = ({
                           </div>
                           
                           {editingNotesOrderId === order.id ? (
-                            <div className="space-y-2">
+                            <div className="space-y-2.5">
                               <textarea
+                                id={`order-notes-${order.id}`}
                                 value={editingNotesText}
                                 onChange={(e) => setEditingNotesText(e.target.value)}
                                 placeholder="Special delivery instructions..."
-                                className={`w-full p-3 text-xs border bg-transparent resize-none h-20 outline-none transition-colors ${
+                                className={`w-full p-3 text-base sm:text-sm border resize-none h-24 outline-none transition-colors ${
                                   isDarkMode 
-                                    ? 'border-zinc-800 focus:border-[#0055ff]' 
-                                    : 'border-zinc-200 focus:border-[#0055ff]'
+                                    ? 'bg-zinc-950 border-zinc-800 text-white placeholder-zinc-500 focus:border-[#0055ff]' 
+                                    : 'bg-white border-zinc-300 text-zinc-900 placeholder-zinc-400 focus:border-[#0055ff]'
                                 }`}
                                 onClick={(e) => e.stopPropagation()}
                               />
                               <div className="flex justify-end gap-2">
                                 <button
+                                  type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     setEditingNotesOrderId(null);
                                   }}
-                                  className="text-[9px] uppercase tracking-widest font-black px-3 py-1.5 border border-zinc-700 text-zinc-400 hover:text-white transition-colors"
+                                  className={`min-h-[44px] text-[10px] uppercase tracking-widest font-black px-4 py-2 border transition-colors cursor-pointer ${
+                                    isDarkMode
+                                      ? 'border-zinc-700 text-zinc-300 hover:text-white hover:bg-zinc-900'
+                                      : 'border-zinc-300 text-zinc-700 bg-white hover:bg-zinc-100 hover:text-zinc-900'
+                                  }`}
                                 >
                                   Cancel
                                 </button>
                                 <button
+                                  type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     handleSaveNotes(order.id);
                                   }}
                                   disabled={savingNotesOrderId === order.id}
-                                  className="text-[9px] uppercase tracking-widest font-black px-3 py-1.5 bg-[#0055ff] text-white hover:bg-blue-600 transition-colors disabled:opacity-50"
+                                  className="min-h-[44px] text-[10px] uppercase tracking-widest font-black px-4 py-2 bg-[#0055ff] text-white hover:bg-blue-600 transition-colors disabled:opacity-50 cursor-pointer"
                                 >
                                   {savingNotesOrderId === order.id ? 'Saving...' : 'Save Notes'}
                                 </button>
@@ -2267,7 +2369,7 @@ const CustomerProfile: React.FC<Props> = ({
                             </div>
                           ) : (
                             order.notes && (
-                              <p className="text-xs text-zinc-400 italic">"{order.notes}"</p>
+                              <p className={`text-xs italic ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>"{order.notes}"</p>
                             )
                           )}
                         </div>
@@ -2276,14 +2378,14 @@ const CustomerProfile: React.FC<Props> = ({
                         <div className={`mt-2 pt-4 border-t ${isDarkMode ? 'border-zinc-800' : 'border-zinc-200'} space-y-2 text-xs`}>
                           <div className="flex justify-between items-center">
                             <span className="text-zinc-500 uppercase font-black text-[10px] tracking-widest">Subtotal</span>
-                            <span className="font-bold text-zinc-400">৳{order.orderItems.reduce((acc, item) => acc + (item.price * item.quantity), 0).toLocaleString()}</span>
+                            <span className={`font-bold ${isDarkMode ? 'text-zinc-400' : 'text-zinc-700'}`}>৳{order.orderItems.reduce((acc, item) => acc + (item.price * item.quantity), 0).toLocaleString()}</span>
                           </div>
                           <div className="flex justify-between items-center">
                             <span className="text-zinc-500 uppercase font-black text-[10px] tracking-widest">Shipping</span>
-                            <span className="font-bold text-zinc-400">৳60</span>
+                            <span className={`font-bold ${isDarkMode ? 'text-zinc-400' : 'text-zinc-700'}`}>৳60</span>
                           </div>
-                          <div className="flex justify-between items-center pt-2 mt-2 border-t border-zinc-800/50">
-                            <span className="text-zinc-300 uppercase font-black text-[10px] tracking-widest">Total</span>
+                          <div className={`flex justify-between items-center pt-2 mt-2 border-t ${isDarkMode ? 'border-zinc-800/50' : 'border-zinc-200'}`}>
+                            <span className={`uppercase font-black text-[10px] tracking-widest ${isDarkMode ? 'text-zinc-300' : 'text-zinc-900'}`}>Total</span>
                             <span className="font-bold text-sm text-[#0055ff]">৳{order.total.toLocaleString()}</span>
                           </div>
                         </div>
@@ -2293,12 +2395,12 @@ const CustomerProfile: React.FC<Props> = ({
                           <div className={`mt-4 pt-4 border-t ${isDarkMode ? 'border-zinc-800' : 'border-zinc-200'} grid grid-cols-1 md:grid-cols-2 gap-4`}>
                             <div>
                               <div className="text-[10px] font-black uppercase text-zinc-500 mb-2 tracking-widest">Shipping_Address</div>
-                              <div className="text-xs text-zinc-300">{order.shippingAddress}</div>
+                              <div className={`text-xs ${isDarkMode ? 'text-zinc-300' : 'text-zinc-700'}`}>{order.shippingAddress}</div>
                             </div>
                             {order.billingAddress && (
                               <div>
                                 <div className="text-[10px] font-black uppercase text-zinc-500 mb-2 tracking-widest">Billing_Address</div>
-                                <div className="text-xs text-zinc-300">{order.billingAddress}</div>
+                                <div className={`text-xs ${isDarkMode ? 'text-zinc-300' : 'text-zinc-700'}`}>{order.billingAddress}</div>
                               </div>
                             )}
                           </div>
@@ -2359,7 +2461,7 @@ const CustomerProfile: React.FC<Props> = ({
                             </div>
                           </div>
 
-                          <div className="flex flex-wrap justify-end gap-3 w-full sm:w-auto">
+                          <div className="flex flex-wrap justify-end gap-2.5 w-full sm:w-auto">
                             {onReorderOrder && (order.orderItems?.length || 0) > 0 && (
                               <button
                                 type="button"
@@ -2367,10 +2469,12 @@ const CustomerProfile: React.FC<Props> = ({
                                   e.stopPropagation();
                                   handleOneClickReorder(order);
                                 }}
-                                className={`text-[10px] flex items-center gap-2 font-black uppercase tracking-widest px-4 py-2 transition-colors whitespace-nowrap ${
+                                className={`min-h-[44px] text-[10px] flex items-center gap-2 font-black uppercase tracking-widest px-4 py-2 transition-colors whitespace-nowrap cursor-pointer ${
                                   reorderedOrderId === order.id
                                     ? 'bg-emerald-500 text-black border border-emerald-500'
-                                    : 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500 hover:text-black'
+                                    : isDarkMode
+                                    ? 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500 hover:text-black'
+                                    : 'bg-emerald-50 border border-emerald-300 text-emerald-700 hover:bg-emerald-600 hover:text-white'
                                 }`}
                               >
                                 {reorderedOrderId === order.id ? <Check className="w-3.5 h-3.5" /> : <RotateCcw className="w-3.5 h-3.5" />}
@@ -2384,10 +2488,12 @@ const CustomerProfile: React.FC<Props> = ({
                                 handleCopyTrackingLink(order);
                               }}
                               data-testid={`history-copy-tracking-link-${order.id}`}
-                              className={`text-[10px] flex items-center gap-2 font-black uppercase tracking-widest px-4 py-2 border transition-colors cursor-pointer ${
+                              className={`min-h-[44px] text-[10px] flex items-center gap-2 font-black uppercase tracking-widest px-4 py-2 border transition-colors cursor-pointer ${
                                 copiedTrackingOrderId === order.id
                                   ? 'border-emerald-500 bg-emerald-500 text-black'
-                                  : 'border-zinc-700 text-zinc-300 hover:border-[#0055ff] hover:text-white'
+                                  : isDarkMode
+                                  ? 'border-zinc-700 text-zinc-300 hover:border-[#0055ff] hover:text-white'
+                                  : 'border-zinc-300 bg-white text-zinc-800 hover:border-zinc-900 hover:text-black'
                               }`}
                               title="Copy shareable order tracking link"
                             >
@@ -2395,11 +2501,14 @@ const CustomerProfile: React.FC<Props> = ({
                               <span>{copiedTrackingOrderId === order.id ? 'Link Copied' : 'Copy Tracking Link'}</span>
                             </button>
                             <button
+                              type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 handleShareOrder(order);
                               }}
-                              className="text-[10px] flex items-center gap-2 font-black uppercase tracking-widest px-4 py-2 border border-blue-500/30 text-blue-500 bg-blue-500/10 hover:bg-blue-500 hover:text-white transition-colors"
+                              className={`min-h-[44px] text-[10px] flex items-center gap-2 font-black uppercase tracking-widest px-4 py-2 border border-blue-500/30 bg-blue-500/10 hover:bg-blue-600 hover:text-white transition-colors cursor-pointer ${
+                                isDarkMode ? 'text-blue-400' : 'text-blue-700'
+                              }`}
                             >
                               <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-5.368m0 5.368l5.662 3.775m-5.662-3.775L13.34 8.66m5.662 3.775a3 3 0 11-5.662-3.775m5.662 3.775a3 3 0 11-5.662 3.775" />
@@ -2407,13 +2516,14 @@ const CustomerProfile: React.FC<Props> = ({
                               Share
                             </button>
                             <button
+                              type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 if (onOpenSmartPreview) {
                                   onOpenSmartPreview(order);
                                 }
                               }}
-                              className="text-[10px] flex items-center gap-2 font-black uppercase tracking-widest px-4 py-2 bg-[#0055ff] border border-[#0055ff] text-white hover:bg-blue-600 transition-colors"
+                              className="min-h-[44px] text-[10px] flex items-center gap-2 font-black uppercase tracking-widest px-4 py-2 bg-[#0055ff] border border-[#0055ff] text-white hover:bg-blue-600 transition-colors cursor-pointer"
                             >
                               👁️ Smart Preview
                             </button>
@@ -2425,7 +2535,7 @@ const CustomerProfile: React.FC<Props> = ({
                                 handlePrintInvoice(order);
                               }}
                               data-testid={`history-print-invoice-${order.id}`}
-                              className={`text-[10px] flex items-center gap-2 font-black uppercase tracking-widest px-4 py-2 border transition-colors cursor-pointer disabled:opacity-50 ${
+                              className={`min-h-[44px] text-[10px] flex items-center gap-2 font-black uppercase tracking-widest px-4 py-2 border transition-colors cursor-pointer disabled:opacity-50 ${
                                 isDarkMode
                                   ? 'border-emerald-500/40 text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500 hover:text-black'
                                   : 'border-zinc-900 text-zinc-900 bg-white hover:bg-zinc-900 hover:text-white'
@@ -2436,11 +2546,16 @@ const CustomerProfile: React.FC<Props> = ({
                               <span>{printingInvoiceOrderId === order.id ? 'Generating...' : 'Print Invoice'}</span>
                             </button>
                             <button
+                              type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 handleDownloadReceipt(order);
                               }}
-                              className="text-[10px] flex items-center gap-2 font-black uppercase tracking-widest px-4 py-2 border border-zinc-700 text-zinc-400 hover:bg-zinc-800 hover:text-white transition-colors"
+                              className={`min-h-[44px] text-[10px] flex items-center gap-2 font-black uppercase tracking-widest px-4 py-2 border transition-colors cursor-pointer ${
+                                isDarkMode
+                                  ? 'border-zinc-700 text-zinc-300 hover:bg-zinc-800 hover:text-white'
+                                  : 'border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-900 hover:text-white'
+                              }`}
                             >
                               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -2449,15 +2564,18 @@ const CustomerProfile: React.FC<Props> = ({
                             </button>
                             {order.status === 'PENDING' && (
                               <button
+                                type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   handleCancelOrder(order.id);
                                 }}
                                 disabled={cancellingOrderId === order.id}
-                                className={`text-[10px] items-center flex font-black uppercase tracking-widest px-4 py-2 border transition-colors ${
+                                className={`min-h-[44px] text-[10px] items-center flex font-black uppercase tracking-widest px-4 py-2 border transition-colors cursor-pointer ${
                                   cancellingOrderId === order.id
                                     ? 'border-zinc-800 text-zinc-600 bg-zinc-900 cursor-not-allowed'
-                                    : 'border-rose-500/30 text-rose-500 bg-rose-500/10 hover:bg-rose-500 hover:text-white'
+                                    : isDarkMode
+                                    ? 'border-rose-500/30 text-rose-400 bg-rose-500/10 hover:bg-rose-500 hover:text-white'
+                                    : 'border-rose-300 text-rose-700 bg-rose-50 hover:bg-rose-600 hover:text-white'
                                 }`}
                               >
                                 {cancellingOrderId === order.id ? 'Cancelling...' : 'Cancel Order'}

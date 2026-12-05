@@ -37,6 +37,8 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
   const [phoneInput, setPhoneInput] = useState(initialPhone);
   const [activeQuery, setActiveQuery] = useState<{ code: string; phone: string } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [orderIdError, setOrderIdError] = useState('');
+  const [phoneError, setPhoneError] = useState('');
   const [errorParam, setErrorParam] = useState('');
   const [order, setOrder] = useState<Order | null>(null);
   const [isSummaryView, setIsSummaryView] = useState(false);
@@ -196,16 +198,34 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
   }, [activeQuery]);
 
   const selectOrderToTrack = (id: string, explicitPhone?: string) => {
-    const cleanId = id.trim().toUpperCase();
-    if (!cleanId) return;
+    const cleanId = id.replace(/^#/, '').trim().toUpperCase();
     const resolvedPhone = resolvePhoneForOrder(cleanId, explicitPhone);
-    setOrderIdInput(cleanId);
-    if (resolvedPhone) setPhoneInput(resolvedPhone);
+
+    let hasError = false;
+    if (!cleanId) {
+      setOrderIdError('Enter your Order Code (e.g. STX-8492).');
+      hasError = true;
+    } else {
+      setOrderIdError('');
+      setOrderIdInput(cleanId);
+    }
+
+    if (resolvedPhone) {
+      setPhoneInput(resolvedPhone);
+    }
 
     if (!isValidBdPhone(resolvedPhone)) {
-      setErrorParam('Enter the 11-digit BD phone number (01XXXXXXXXX) used for this order.');
+      setPhoneError('Enter a valid 11-digit BD phone number (01XXXXXXXXX).');
+      hasError = true;
+    } else {
+      setPhoneError('');
+    }
+
+    if (hasError) {
+      setErrorParam('');
       return;
     }
+
     setErrorParam('');
     const targetHash = isSummaryView
       ? `track=${encodeURIComponent(cleanId)}&view=summary`
@@ -220,12 +240,18 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-white dark:bg-slate-950 text-zinc-900 dark:text-zinc-100 animate-in fade-in duration-500">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
+    <div
+      className={`min-h-screen animate-in fade-in duration-500 ${
+        isDark ? 'bg-black text-zinc-100' : 'bg-white text-zinc-900'
+      }`}
+    >
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-14">
         <button
           type="button"
           onClick={onNavigateBack}
-          className="group flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-zinc-700 dark:text-[#4da6ff] mb-8 hover:text-zinc-900 dark:hover:text-blue-400 transition-colors cursor-pointer"
+          className={`group min-h-[44px] inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest mb-6 transition-colors cursor-pointer ${
+            isDark ? 'text-[#4da6ff] hover:text-blue-300' : 'text-zinc-800 hover:text-black'
+          }`}
         >
           <svg
             className="w-4 h-4 transform group-hover:-translate-x-1 transition-transform"
@@ -244,20 +270,22 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
         </button>
 
         <div className="mb-8">
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-2 text-zinc-900 dark:text-white">
+          <h1 className={`text-3xl sm:text-4xl font-bold tracking-tight mb-2 ${isDark ? 'text-white' : 'text-zinc-900'}`}>
             Track Order &amp; Live Status
           </h1>
-          <p className="text-zinc-600 dark:text-slate-400 text-sm max-w-2xl">
+          <p className={`text-sm max-w-2xl ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
             Enter your Order Code and Bangladesh mobile number to verify payment confirmation, fulfillment stage, and delivery updates privately.
           </p>
         </div>
 
-        <form onSubmit={handleTrackSubmit} className="space-y-4 mb-10">
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+        <form onSubmit={handleTrackSubmit} className="space-y-4 mb-10" noValidate>
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
             <div className="sm:col-span-5">
               <label
                 htmlFor="track-order-id-input"
-                className="block text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-slate-400 mb-2"
+                className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${
+                  isDark ? 'text-zinc-300' : 'text-zinc-700'
+                }`}
               >
                 Order Code
               </label>
@@ -265,15 +293,39 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
                 id="track-order-id-input"
                 type="text"
                 value={orderIdInput}
-                onChange={(e) => setOrderIdInput(e.target.value)}
+                onChange={(e) => {
+                  setOrderIdInput(e.target.value.toUpperCase());
+                  if (orderIdError) setOrderIdError('');
+                  if (errorParam) setErrorParam('');
+                }}
+                aria-invalid={Boolean(orderIdError)}
+                aria-describedby={orderIdError ? 'track-order-id-error' : undefined}
                 placeholder="e.g. STX-8492"
-                className="w-full px-4 py-3 bg-zinc-50 dark:bg-slate-900 border border-zinc-300 dark:border-slate-800 text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-slate-500 text-sm focus:outline-none focus:border-zinc-900 dark:focus:border-[#0055ff] transition-colors font-mono"
+                className={`w-full min-h-[46px] px-4 py-3 border text-base sm:text-sm focus:outline-none transition-colors font-mono uppercase ${
+                  orderIdError
+                    ? 'border-rose-500'
+                    : isDark
+                    ? 'bg-zinc-900 border-zinc-800 text-white placeholder-zinc-500 focus:border-[#0055ff]'
+                    : 'bg-zinc-50 border-zinc-300 text-zinc-900 placeholder-zinc-500 focus:border-zinc-900'
+                }`}
               />
+              {orderIdError && (
+                <p
+                  id="track-order-id-error"
+                  role="alert"
+                  className={`mt-1.5 text-xs font-medium ${isDark ? 'text-rose-400' : 'text-rose-600'}`}
+                >
+                  {orderIdError}
+                </p>
+              )}
             </div>
+
             <div className="sm:col-span-4">
               <label
                 htmlFor="track-order-phone-input"
-                className="block text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-slate-400 mb-2"
+                className={`block text-xs font-semibold uppercase tracking-wider mb-2 ${
+                  isDark ? 'text-zinc-300' : 'text-zinc-700'
+                }`}
               >
                 Phone Number (BD)
               </label>
@@ -281,27 +333,64 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
                 id="track-order-phone-input"
                 type="tel"
                 inputMode="numeric"
+                maxLength={14}
                 value={phoneInput}
-                onChange={(e) => setPhoneInput(e.target.value)}
+                onChange={(e) => {
+                  setPhoneInput(normalizeBdPhone(e.target.value));
+                  if (phoneError) setPhoneError('');
+                  if (errorParam) setErrorParam('');
+                }}
+                aria-invalid={Boolean(phoneError)}
+                aria-describedby={phoneError ? 'track-order-phone-error' : undefined}
                 placeholder="01XXXXXXXXX"
-                className="w-full px-4 py-3 bg-zinc-50 dark:bg-slate-900 border border-zinc-300 dark:border-slate-800 text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-slate-500 text-sm focus:outline-none focus:border-zinc-900 dark:focus:border-[#0055ff] transition-colors font-mono"
+                className={`w-full min-h-[46px] px-4 py-3 border text-base sm:text-sm focus:outline-none transition-colors font-mono ${
+                  phoneError
+                    ? 'border-rose-500'
+                    : isDark
+                    ? 'bg-zinc-900 border-zinc-800 text-white placeholder-zinc-500 focus:border-[#0055ff]'
+                    : 'bg-zinc-50 border-zinc-300 text-zinc-900 placeholder-zinc-500 focus:border-zinc-900'
+                }`}
               />
+              {phoneError && (
+                <p
+                  id="track-order-phone-error"
+                  role="alert"
+                  className={`mt-1.5 text-xs font-medium ${isDark ? 'text-rose-400' : 'text-rose-600'}`}
+                >
+                  {phoneError}
+                </p>
+              )}
             </div>
-            <div className="sm:col-span-3 flex items-end">
+
+            <div className="sm:col-span-3 sm:pt-6">
               <button
                 type="submit"
-                disabled={loading || !orderIdInput.trim() || !phoneInput.trim()}
-                className="w-full px-6 py-3 bg-[#111111] dark:bg-[#0055ff] text-white text-xs font-semibold uppercase tracking-widest hover:bg-zinc-800 dark:hover:bg-blue-600 transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                disabled={loading}
+                className={`w-full min-h-[46px] px-6 py-3 text-white text-xs font-semibold uppercase tracking-widest transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap ${
+                  isDark ? 'bg-[#0055ff] hover:bg-blue-600' : 'bg-[#111111] hover:bg-zinc-800'
+                }`}
               >
                 {loading ? 'Locating...' : 'Track Order'}
               </button>
             </div>
           </div>
-          {errorParam && <p className="text-rose-600 dark:text-rose-400 text-xs">{errorParam}</p>}
+
+          {errorParam && (
+            <p
+              role="alert"
+              className={`p-3 border text-xs font-medium ${
+                isDark
+                  ? 'bg-rose-950/30 border-rose-800 text-rose-300'
+                  : 'bg-rose-50 border-rose-200 text-rose-700'
+              }`}
+            >
+              {errorParam}
+            </p>
+          )}
 
           {quickTrackOrders.length > 0 ? (
             <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-              <span className="text-zinc-500 dark:text-slate-500 font-medium">
+              <span className={`font-medium ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                 {localTrackedOrders.length > 0 ? 'Your Saved Orders (1-Click Track):' : 'Quick Track:'}
               </span>
               {quickTrackOrders.map((item) => (
@@ -309,10 +398,14 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => selectOrderToTrack(item.id, item.phone)}
-                  className={`px-2.5 py-1 border font-mono text-xs transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[44px] px-3 py-1.5 border font-mono text-xs transition-colors cursor-pointer whitespace-nowrap ${
                     activeTrackId === item.id
-                      ? 'border-zinc-900 dark:border-[#0055ff] bg-[#FAEDEB] dark:bg-[#0055ff]/15 text-zinc-900 dark:text-white font-semibold'
-                      : 'border-zinc-200 dark:border-slate-800 bg-zinc-50 dark:bg-slate-900 text-zinc-700 dark:text-slate-300 hover:border-zinc-900 dark:hover:border-slate-700'
+                      ? isDark
+                        ? 'border-[#0055ff] bg-[#0055ff]/15 text-white font-semibold'
+                        : 'border-zinc-900 bg-[#FAEDEB] text-zinc-900 font-semibold'
+                      : isDark
+                      ? 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-600'
+                      : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-900'
                   }`}
                 >
                   #{item.id} · {item.status}
@@ -320,12 +413,14 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
               ))}
             </div>
           ) : (
-            <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-zinc-500 dark:text-slate-400">
+            <div className={`flex flex-wrap items-center gap-2 pt-1 text-xs ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
               <span>Demo order lookup:</span>
               <button
                 type="button"
                 onClick={() => selectOrderToTrack('STX-1002', '01819876543')}
-                className="font-mono underline hover:text-zinc-900 dark:hover:text-white cursor-pointer"
+                className={`min-h-[44px] px-2 font-mono underline cursor-pointer ${
+                  isDark ? 'hover:text-white' : 'hover:text-zinc-900'
+                }`}
               >
                 STX-1002 (01819876543)
               </button>
@@ -333,7 +428,9 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
               <button
                 type="button"
                 onClick={() => selectOrderToTrack('STX-1001', '01712345678')}
-                className="font-mono underline hover:text-zinc-900 dark:hover:text-white cursor-pointer"
+                className={`min-h-[44px] px-2 font-mono underline cursor-pointer ${
+                  isDark ? 'hover:text-white' : 'hover:text-zinc-900'
+                }`}
               >
                 STX-1001 (01712345678)
               </button>
@@ -342,23 +439,35 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
         </form>
 
         {order && (
-          <div className="border border-zinc-200 dark:border-slate-800 bg-zinc-50/40 dark:bg-slate-900/40 p-5 sm:p-7 animate-in slide-in-from-bottom-4 duration-300">
+          <div
+            className={`border p-4 sm:p-7 animate-in slide-in-from-bottom-4 duration-300 ${
+              isDark ? 'border-zinc-800 bg-zinc-950/80' : 'border-zinc-200 bg-zinc-50/40'
+            }`}
+          >
             {/* View Mode Switcher */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-white dark:bg-slate-950 border border-zinc-200 dark:border-slate-800 p-2.5 mb-6 gap-2">
-              <span className="text-xs font-mono text-zinc-500 dark:text-slate-400 px-1">
+            <div
+              className={`flex flex-col sm:flex-row sm:items-center justify-between border p-2.5 mb-6 gap-2 ${
+                isDark ? 'bg-zinc-950 border-zinc-800' : 'bg-white border-zinc-200'
+              }`}
+            >
+              <span className={`text-xs font-mono px-1 ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                 Tracking Presentation
               </span>
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
                     setIsSummaryView(true);
                     window.location.hash = `track=${encodeURIComponent(order.id)}&view=summary`;
                   }}
-                  className={`px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[44px] px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                     isSummaryView
-                      ? 'bg-[#111111] dark:bg-[#0055ff] text-white'
-                      : 'text-zinc-500 dark:text-slate-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-slate-900'
+                      ? isDark
+                        ? 'bg-[#0055ff] text-white'
+                        : 'bg-[#111111] text-white'
+                      : isDark
+                      ? 'text-zinc-400 hover:text-white hover:bg-zinc-900'
+                      : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100'
                   }`}
                   data-testid="toggle-simplified-summary"
                 >
@@ -370,10 +479,14 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
                     setIsSummaryView(false);
                     window.location.hash = `track=${encodeURIComponent(order.id)}`;
                   }}
-                  className={`px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[44px] px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                     !isSummaryView
-                      ? 'bg-[#111111] dark:bg-[#0055ff] text-white'
-                      : 'text-zinc-500 dark:text-slate-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-slate-900'
+                      ? isDark
+                        ? 'bg-[#0055ff] text-white'
+                        : 'bg-[#111111] text-white'
+                      : isDark
+                      ? 'text-zinc-400 hover:text-white hover:bg-zinc-900'
+                      : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100'
                   }`}
                   data-testid="toggle-full-timeline"
                 >
@@ -383,13 +496,17 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
             </div>
 
             {/* Order Header Summary */}
-            <div className="flex flex-wrap items-center justify-between gap-4 mb-6 border-b border-zinc-200 dark:border-slate-800 pb-6">
+            <div
+              className={`flex flex-wrap items-center justify-between gap-4 mb-6 border-b pb-6 ${
+                isDark ? 'border-zinc-800' : 'border-zinc-200'
+              }`}
+            >
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-slate-400 mb-1">
+                <div className={`text-xs font-semibold uppercase tracking-wider mb-1 ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                   Order ID
                 </div>
-                <div className="flex items-center gap-3">
-                  <div className="text-xl font-bold tracking-tight text-zinc-900 dark:text-white font-mono">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className={`text-xl font-bold tracking-tight font-mono ${isDark ? 'text-white' : 'text-zinc-900'}`}>
                     {order.id}
                   </div>
                   <button
@@ -401,25 +518,37 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
                         setTimeout(() => setLinkCopied(false), 2000);
                       } catch {}
                     }}
-                    className="px-2.5 py-1 text-[11px] font-semibold border border-zinc-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-zinc-700 dark:text-slate-300 hover:border-zinc-900 dark:hover:border-[#0055ff] transition-colors cursor-pointer"
+                    className={`min-h-[44px] px-3 py-1.5 text-xs font-semibold border transition-colors cursor-pointer ${
+                      isDark
+                        ? 'border-zinc-700 bg-zinc-900 text-zinc-200 hover:border-[#0055ff]'
+                        : 'border-zinc-300 bg-white text-zinc-800 hover:border-zinc-900'
+                    }`}
                   >
                     {linkCopied ? 'Link Copied ✓' : 'Copy Share Link'}
                   </button>
                 </div>
               </div>
-              <div className="text-right">
-                <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-slate-400 mb-1">
+              <div className="text-left sm:text-right">
+                <div className={`text-xs font-semibold uppercase tracking-wider mb-1 ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                   Shipment Status
                 </div>
                 <div
-                  className={`text-xs font-bold uppercase px-3 py-1 inline-block ${
+                  className={`text-xs font-bold uppercase px-3 py-1 inline-block border ${
                     order.status === 'DELIVERED'
-                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'
+                      ? isDark
+                        ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                        : 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30'
                       : order.status === 'SHIPPED'
-                        ? 'bg-blue-500/15 text-blue-700 dark:text-blue-400 border border-blue-500/30'
+                        ? isDark
+                          ? 'bg-blue-500/15 text-blue-400 border-blue-500/30'
+                          : 'bg-blue-500/15 text-blue-700 border-blue-500/30'
                         : order.status === 'CANCELLED'
-                          ? 'bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/30'
-                          : 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30'
+                          ? isDark
+                            ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                            : 'bg-rose-500/15 text-rose-700 border-rose-500/30'
+                          : isDark
+                          ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                          : 'bg-amber-500/15 text-amber-700 border-amber-500/30'
                   }`}
                 >
                   {order.status}
@@ -442,9 +571,19 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
               const currentIdx = Math.max(0, stepOrder.indexOf(statusKey));
 
               return (
-                <div className="mb-6 p-4 sm:p-5 bg-white dark:bg-slate-950 border border-zinc-200 dark:border-slate-800">
+                <div
+                  className={`mb-6 p-4 sm:p-5 border ${
+                    isDark ? 'bg-zinc-900/50 border-zinc-800' : 'bg-white border-zinc-200'
+                  }`}
+                >
                   {isCancelled ? (
-                    <div className="p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300 font-medium">
+                    <div
+                      className={`p-3 border text-xs font-medium ${
+                        isDark
+                          ? 'bg-rose-950/30 border-rose-900 text-rose-300'
+                          : 'bg-rose-50 border-rose-200 text-rose-700'
+                      }`}
+                    >
                       This order was cancelled. Reach out to Street ThreadX support if you need assistance or a refund check.
                     </div>
                   ) : (
@@ -459,8 +598,10 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
                                 aria-hidden="true"
                                 className={`hidden sm:block absolute top-3.5 left-[calc(50%+16px)] right-[calc(-50%+16px)] h-0.5 ${
                                   idx < currentIdx
-                                    ? 'bg-emerald-600 dark:bg-emerald-500'
-                                    : 'bg-zinc-200 dark:bg-slate-800'
+                                    ? 'bg-emerald-500'
+                                    : isDark
+                                    ? 'bg-zinc-800'
+                                    : 'bg-zinc-200'
                                 }`}
                               />
                             )}
@@ -468,9 +609,13 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
                               className={`relative z-10 w-7 h-7 shrink-0 flex items-center justify-center text-xs font-mono font-bold border ${
                                 completed
                                   ? isCurrent
-                                    ? 'bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-zinc-900 dark:border-white'
+                                    ? isDark
+                                      ? 'bg-white text-zinc-900 border-white'
+                                      : 'bg-zinc-900 text-white border-zinc-900'
                                     : 'bg-emerald-600 text-white border-emerald-600'
-                                  : 'bg-zinc-50 dark:bg-slate-900 text-zinc-400 border-zinc-300 dark:border-slate-700'
+                                  : isDark
+                                  ? 'bg-zinc-900 text-zinc-500 border-zinc-700'
+                                  : 'bg-zinc-50 text-zinc-500 border-zinc-300'
                               }`}
                             >
                               {idx < currentIdx ? '✓' : idx + 1}
@@ -479,13 +624,17 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
                               <div
                                 className={`text-xs font-semibold ${
                                   completed
-                                    ? 'text-zinc-900 dark:text-white'
-                                    : 'text-zinc-400 dark:text-slate-500'
+                                    ? isDark
+                                      ? 'text-white'
+                                      : 'text-zinc-900'
+                                    : isDark
+                                    ? 'text-zinc-500'
+                                    : 'text-zinc-500'
                                 }`}
                               >
                                 {step.label}
                               </div>
-                              <div className="text-[11px] text-zinc-500 dark:text-slate-400">
+                              <div className={`text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                                 {step.desc}
                               </div>
                             </div>
@@ -496,13 +645,22 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
                   )}
 
                   {/* Itemized Breakdown & Payment Totals */}
-                  <div className="mt-5 pt-4 border-t border-zinc-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                  <div
+                    className={`mt-5 pt-4 border-t grid grid-cols-1 md:grid-cols-2 gap-4 text-xs ${
+                      isDark ? 'border-zinc-800' : 'border-zinc-200'
+                    }`}
+                  >
                     <div className="space-y-1.5">
-                      <div className="font-semibold uppercase tracking-wider text-zinc-500 dark:text-slate-400">
+                      <div className={`font-semibold uppercase tracking-wider ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                         Ordered Items
                       </div>
                       {(order.orderItems || []).map((item, idx) => (
-                        <div key={`${order.id}-trk-item-${idx}`} className="flex items-center justify-between gap-2 text-zinc-800 dark:text-slate-200">
+                        <div
+                          key={`${order.id}-trk-item-${idx}`}
+                          className={`flex items-center justify-between gap-2 ${
+                            isDark ? 'text-zinc-200' : 'text-zinc-800'
+                          }`}
+                        >
                           <span className="truncate">
                             {item.name} ({item.variant?.size || 'Std'}) × {item.quantity}
                           </span>
@@ -512,22 +670,30 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
                         </div>
                       ))}
                     </div>
-                    <div className="space-y-1 font-mono tabular-nums md:border-l md:border-zinc-200 dark:md:border-slate-800 md:pl-4">
-                      <div className="flex justify-between text-zinc-600 dark:text-slate-400">
+                    <div
+                      className={`space-y-1 font-mono tabular-nums md:border-l md:pl-4 ${
+                        isDark ? 'md:border-zinc-800' : 'md:border-zinc-200'
+                      }`}
+                    >
+                      <div className={`flex justify-between ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                         <span>Subtotal</span>
                         <span>৳{Number(order.subtotal || 0).toLocaleString()}</span>
                       </div>
                       {Number(order.discount || 0) > 0 && (
-                        <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+                        <div className={`flex justify-between ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
                           <span>Promo{order.couponCode ? ` (${order.couponCode})` : ''}</span>
                           <span>-৳{Number(order.discount).toLocaleString()}</span>
                         </div>
                       )}
-                      <div className="flex justify-between text-zinc-600 dark:text-slate-400">
+                      <div className={`flex justify-between ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                         <span>Advance Paid ({order.paymentMethod || 'MFS'})</span>
                         <span>-৳{Number(order.advancePaid || 0).toLocaleString()}</span>
                       </div>
-                      <div className="flex justify-between font-bold text-sm text-zinc-900 dark:text-white pt-1 border-t border-zinc-200 dark:border-slate-800">
+                      <div
+                        className={`flex justify-between font-bold text-sm pt-1 border-t ${
+                          isDark ? 'text-white border-zinc-800' : 'text-zinc-900 border-zinc-200'
+                        }`}
+                      >
                         <span>Due on Delivery (COD)</span>
                         <span>৳{Math.max(0, Number(order.dueAmount ?? order.total - (order.advancePaid || 0))).toLocaleString()}</span>
                       </div>
@@ -545,49 +711,57 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
 
             {isSummaryView ? (
               <div className="space-y-6 mb-6">
-                <div className="p-4 border border-zinc-200 dark:border-slate-800 bg-white dark:bg-slate-950 font-mono space-y-3">
+                <div
+                  className={`p-4 border font-mono space-y-3 ${
+                    isDark ? 'border-zinc-800 bg-zinc-900/50' : 'border-zinc-200 bg-white'
+                  }`}
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs text-zinc-900 dark:text-[#4da6ff] font-semibold">
+                    <span className={`text-xs font-semibold ${isDark ? 'text-[#4da6ff]' : 'text-zinc-900'}`}>
                       Carrier Dispatch Summary
                     </span>
-                    <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
+                    <span className={`text-xs font-semibold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
                       {order.carrierLiveStatus
                         ? `Live: ${order.carrierLiveStatus}`
                         : 'Verified Carrier Scan'}
                     </span>
                   </div>
-                  <div className="text-sm font-semibold text-zinc-900 dark:text-white">
+                  <div className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
                     Destination:{' '}
-                    <span className="text-zinc-600 dark:text-slate-300 font-normal">
+                    <span className={`font-normal ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}>
                       {order.carrierCurrentLocation ||
                         order.shippingAddress ||
                         'Dhaka Central Hub'}
                     </span>
                   </div>
                   {order.trackingNumber && (
-                    <div className="text-xs text-zinc-500 dark:text-slate-400">
+                    <div className={`text-xs ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                       Tracking ID:{' '}
-                      <span className="text-zinc-900 dark:text-[#4da6ff] font-bold">
+                      <span className={`font-bold ${isDark ? 'text-[#4da6ff]' : 'text-zinc-900'}`}>
                         {order.trackingNumber}
                       </span>
                     </div>
                   )}
-                  <div className="grid grid-cols-2 gap-3 text-xs pt-3 border-t border-zinc-200 dark:border-slate-800 text-zinc-600 dark:text-slate-300">
+                  <div
+                    className={`grid grid-cols-2 gap-3 text-xs pt-3 border-t ${
+                      isDark ? 'border-zinc-800 text-zinc-300' : 'border-zinc-200 text-zinc-700'
+                    }`}
+                  >
                     <div>
-                      <span className="text-zinc-500 dark:text-slate-500 block uppercase text-[11px]">
+                      <span className={`block uppercase text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
                         Carrier Gateway
                       </span>
-                      <strong className="text-zinc-900 dark:text-white">
+                      <strong className={isDark ? 'text-white' : 'text-zinc-900'}>
                         {order.trackingProvider ||
                           order.carrierData?.carrierName ||
                           'Steadfast Courier'}
                       </strong>
                     </div>
                     <div>
-                      <span className="text-zinc-500 dark:text-slate-500 block uppercase text-[11px]">
+                      <span className={`block uppercase text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
                         Estimated Arrival
                       </span>
-                      <strong className="text-emerald-600 dark:text-emerald-400">
+                      <strong className={isDark ? 'text-emerald-400' : 'text-emerald-700'}>
                         {order.carrierEta ||
                           (order.status === 'DELIVERED' ? 'Delivered' : 'Active Transit')}
                       </strong>
@@ -615,29 +789,35 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
               />
             )}
 
-            <div className="mt-8 pt-6 border-t border-zinc-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
+            <div
+              className={`mt-8 pt-6 border-t grid grid-cols-1 md:grid-cols-2 gap-6 text-sm ${
+                isDark ? 'border-zinc-800' : 'border-zinc-200'
+              }`}
+            >
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-slate-400 mb-1">
+                <div className={`text-xs font-semibold uppercase tracking-wider mb-1 ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                   Order Date
                 </div>
-                <div className="font-medium text-zinc-900 dark:text-slate-200">{order.date}</div>
+                <div className={`font-medium ${isDark ? 'text-zinc-200' : 'text-zinc-900'}`}>{order.date}</div>
               </div>
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-slate-400 mb-1">
+                <div className={`text-xs font-semibold uppercase tracking-wider mb-1 ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                   Total Amount
                 </div>
-                <div className="font-bold text-zinc-900 dark:text-[#4da6ff] font-mono tabular-nums">
+                <div className={`font-bold font-mono tabular-nums ${isDark ? 'text-[#4da6ff]' : 'text-zinc-900'}`}>
                   ৳{order.total.toLocaleString()}
                 </div>
               </div>
             </div>
 
             {onOpenSmartPreview && (
-              <div className="mt-8 pt-4 border-t border-zinc-200 dark:border-slate-800">
+              <div className={`mt-8 pt-4 border-t ${isDark ? 'border-zinc-800' : 'border-zinc-200'}`}>
                 <button
                   type="button"
                   onClick={() => onOpenSmartPreview(order)}
-                  className="w-full bg-[#111111] dark:bg-[#0055ff] text-white text-xs font-semibold uppercase tracking-widest py-4 hover:bg-zinc-800 dark:hover:bg-blue-600 transition-colors cursor-pointer"
+                  className={`w-full min-h-[48px] text-white text-xs font-semibold uppercase tracking-widest py-4 transition-colors cursor-pointer ${
+                    isDark ? 'bg-[#0055ff] hover:bg-blue-600' : 'bg-[#111111] hover:bg-zinc-800'
+                  }`}
                 >
                   View Complete Smart Invoice
                 </button>
@@ -649,4 +829,3 @@ export const OrderTracking: React.FC<OrderTrackingProps> = ({
     </div>
   );
 };
-

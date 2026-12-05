@@ -494,7 +494,9 @@ export function generateCategorySeoMetadata(
   );
 
   const firstCategoryImage =
-    categoryProducts.find(p => p.images && p.images.length > 0)?.images[0] || DEFAULT_FALLBACK_IMAGE;
+    categoryProducts.find(p => p.images && p.images.length > 0)?.images[0] ||
+    socialSettings?.globalSeo?.ogImageUrl?.trim() ||
+    DEFAULT_FALLBACK_IMAGE;
 
   return {
     title: categoryOverride?.seoTitle?.trim() || autoTitle,

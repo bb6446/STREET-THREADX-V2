@@ -369,7 +369,7 @@ export const SmartOrderPreview: React.FC<Props> = ({
   const shareUrl = buildOrderTrackingUrl(order.id);
 
   return (
-    <div className={`min-h-screen pb-24 overflow-x-hidden ${isDarkMode ? 'bg-[#030303] text-white' : 'bg-zinc-50 text-black'} animate-in fade-in duration-500`}>
+    <div className={`min-h-screen pb-24 overflow-x-clip ${isDarkMode ? 'bg-[#030303] text-white' : 'bg-zinc-50 text-black'} animate-in fade-in duration-500`}>
       <div className="max-w-5xl mx-auto px-3 sm:px-6 pt-[116px] sm:pt-[132px] lg:pt-24">
         
         {/* Navigation back and header controls */}
@@ -377,7 +377,7 @@ export const SmartOrderPreview: React.FC<Props> = ({
           <button 
             type="button"
             onClick={onNavigateBack}
-            className="group flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-[#0055ff] hover:text-blue-700 transition-colors w-fit"
+            className="group flex items-center gap-2 min-h-[44px] text-[10px] font-black uppercase tracking-[0.2em] text-[#0055ff] hover:text-blue-700 transition-colors w-fit cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5 transform group-hover:-translate-x-1 transition-transform" />
             Back_To_Dashboard
@@ -412,7 +412,7 @@ export const SmartOrderPreview: React.FC<Props> = ({
                     aria-pressed={isActive}
                     data-testid={`preview-mode-${id}`}
                     title={title}
-                    className={`px-2.5 py-2 text-[9px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                    className={`min-h-[44px] px-2.5 py-2 text-[9px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
                       isActive
                         ? 'bg-[#0055ff] text-white'
                         : isDarkMode
@@ -432,7 +432,7 @@ export const SmartOrderPreview: React.FC<Props> = ({
                 type="button"
                 onClick={handleCopyTrackingLink}
                 data-testid="preview-copy-tracking-link-btn"
-                className={`px-3 py-2.5 min-h-[40px] border-2 text-[10px] font-black uppercase tracking-wider sm:tracking-widest flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap ${
+                className={`px-3 py-2.5 min-h-[44px] border-2 text-[10px] font-black uppercase tracking-wider sm:tracking-widest flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap ${
                   copiedTrackingLink
                     ? 'border-emerald-500 bg-emerald-500 text-black'
                     : isDarkMode
@@ -449,7 +449,7 @@ export const SmartOrderPreview: React.FC<Props> = ({
                 onClick={handlePrintInvoicePdf}
                 disabled={isGeneratingInvoicePdf}
                 data-testid="print-invoice-pdf-btn"
-                className={`px-3 py-2.5 min-h-[40px] border-2 text-[10px] font-black uppercase tracking-wider sm:tracking-widest flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer disabled:opacity-60 whitespace-nowrap ${
+                className={`px-3 py-2.5 min-h-[44px] border-2 text-[10px] font-black uppercase tracking-wider sm:tracking-widest flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer disabled:opacity-60 whitespace-nowrap ${
                   isDarkMode
                     ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500 hover:text-black hover:border-emerald-500'
                     : 'border-black bg-emerald-50 text-zinc-900 hover:bg-emerald-600 hover:text-white hover:border-emerald-600'
@@ -462,10 +462,10 @@ export const SmartOrderPreview: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={handlePrint}
-                className={`px-3 py-2.5 min-h-[40px] border-2 text-[10px] font-black uppercase tracking-wider sm:tracking-widest flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap ${
+                className={`px-3 py-2.5 min-h-[44px] border-2 text-[10px] font-black uppercase tracking-wider sm:tracking-widest flex items-center justify-center gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap ${
                   isDarkMode 
                     ? 'border-zinc-800 bg-zinc-950 text-zinc-300 hover:text-white hover:border-[#0055ff]' 
-                    : 'border-black bg-white text-zinc-850 hover:bg-zinc-100 hover:border-[#0055ff]'
+                    : 'border-black bg-white text-zinc-900 hover:bg-zinc-100 hover:border-[#0055ff]'
                 }`}
                 title="Print Page"
               >
@@ -475,7 +475,7 @@ export const SmartOrderPreview: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={handleDownloadPDF}
-                className="bg-[#0055ff] text-white px-3 py-2.5 min-h-[40px] border-2 border-[#0055ff] text-[10px] font-black uppercase tracking-wider sm:tracking-widest flex items-center justify-center gap-1.5 sm:gap-2 hover:bg-blue-600 hover:border-blue-600 transition-all cursor-pointer whitespace-nowrap"
+                className="bg-[#0055ff] text-white px-3 py-2.5 min-h-[44px] border-2 border-[#0055ff] text-[10px] font-black uppercase tracking-wider sm:tracking-widest flex items-center justify-center gap-1.5 sm:gap-2 hover:bg-blue-600 hover:border-blue-600 transition-all cursor-pointer whitespace-nowrap"
                 title="Download official PDF copy"
               >
                 <Download className="w-3.5 h-3.5 shrink-0" />
@@ -504,39 +504,40 @@ export const SmartOrderPreview: React.FC<Props> = ({
           <form
             id="order-preview-internal-notes-panel"
             onSubmit={handleSaveInternalNotes}
-            className={`mb-6 border p-5 md:p-6 print:hidden ${
+            noValidate
+            className={`mb-6 border p-4 sm:p-5 md:p-6 print:hidden ${
               isDarkMode
                 ? 'bg-[#061122] border-[#1C3A6E] text-gray-100'
-                : 'bg-blue-50/40 border-blue-200 text-zinc-900'
+                : 'bg-blue-50/60 border-blue-200 text-zinc-900'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded bg-[#0055ff]/15 text-[#4da6ff]">
+                <div className={`p-2 rounded ${isDarkMode ? 'bg-[#0055ff]/15 text-[#4da6ff]' : 'bg-[#0055ff]/10 text-[#0055ff]'}`}>
                   <StickyNote className="w-4 h-4" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
                     <label
                       htmlFor="admin-order-internal-notes"
-                      className="text-xs font-black uppercase tracking-widest text-white"
+                      className={`text-xs font-black uppercase tracking-widest ${isDarkMode ? 'text-white' : 'text-zinc-900'}`}
                     >
                       Internal Admin Notes
                     </label>
-                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#4da6ff]">
+                    <span className={`inline-flex items-center gap-1 text-[10px] font-medium ${isDarkMode ? 'text-[#4da6ff]' : 'text-[#0055ff]'}`}>
                       <Lock className="w-3 h-3" />
                       Staff Only
                     </span>
                   </div>
-                  <p className="text-[11px] text-zinc-400">
+                  <p className={`text-[11px] ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>
                     Saved directly to Firestore order record ({order.id}) · Not visible on customer invoice or PDF
                   </p>
                 </div>
               </div>
 
               {notesUpdatedAt && (
-                <div className="text-[11px] font-mono text-zinc-400">
-                  Last saved by <span className="text-zinc-200 font-semibold">{notesUpdatedBy || 'Admin'}</span> ·{' '}
+                <div className={`text-[11px] font-mono ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                  Last saved by <span className={`font-semibold ${isDarkMode ? 'text-zinc-200' : 'text-zinc-900'}`}>{notesUpdatedBy || 'Admin'}</span> ·{' '}
                   {new Date(notesUpdatedAt).toLocaleString()}
                 </div>
               )}
@@ -547,35 +548,36 @@ export const SmartOrderPreview: React.FC<Props> = ({
               rows={4}
               maxLength={2000}
               value={internalNotesDraft}
+              aria-describedby="admin-notes-status"
               onChange={(e) => {
                 setInternalNotesDraft(e.target.value);
                 setNotesSuccess('');
                 setNotesError('');
               }}
               placeholder="Add internal fulfillment notes, deposit verification remarks, packaging requests, or courier handoff details..."
-              className={`w-full p-3.5 text-sm border rounded outline-none resize-y transition-colors ${
+              className={`w-full p-3.5 text-base sm:text-sm border rounded outline-none resize-y transition-colors ${
                 isDarkMode
                   ? 'bg-[#030a16] border-[#1C3A6E] text-white placeholder-zinc-500 focus:border-[#4da6ff] focus:ring-2 focus:ring-[#4da6ff]/20'
-                  : 'bg-white border-zinc-300 text-zinc-900 placeholder-zinc-400 focus:border-[#0055ff]'
+                  : 'bg-white border-zinc-300 text-zinc-900 placeholder-zinc-500 focus:border-[#0055ff] focus:ring-2 focus:ring-[#0055ff]/15'
               }`}
             />
 
             <div className="flex flex-wrap items-center justify-between gap-3 mt-3">
-              <div className="flex items-center gap-3 text-xs">
-                <span className="font-mono text-zinc-400 tabular-nums">
+              <div id="admin-notes-status" className="flex flex-wrap items-center gap-3 text-xs">
+                <span className={`font-mono tabular-nums ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>
                   {internalNotesDraft.length} / 2000 chars
                 </span>
                 {hasUnsavedNotes && (
-                  <span className="text-amber-400 font-medium">Unsaved changes</span>
+                  <span className={`font-semibold ${isDarkMode ? 'text-amber-400' : 'text-amber-700'}`}>Unsaved changes</span>
                 )}
                 {notesSuccess && !hasUnsavedNotes && (
-                  <span className="text-emerald-400 font-medium flex items-center gap-1">
+                  <span role="status" className={`font-semibold flex items-center gap-1 ${isDarkMode ? 'text-emerald-400' : 'text-emerald-700'}`}>
                     <Check className="w-3.5 h-3.5" />
                     {notesSuccess}
                   </span>
                 )}
                 {notesError && (
-                  <span className="text-rose-400 font-medium">{notesError}</span>
+                  <span role="alert" className={`font-semibold ${isDarkMode ? 'text-rose-400' : 'text-rose-700'}`}>{notesError}</span>
                 )}
               </div>
 
@@ -588,7 +590,11 @@ export const SmartOrderPreview: React.FC<Props> = ({
                       setInternalNotesDraft(savedInternalNotes);
                       setNotesError('');
                     }}
-                    className="px-3.5 py-2 border border-[#1C3A6E] text-xs font-bold uppercase tracking-wider text-zinc-300 hover:text-white hover:bg-[#112A4A] transition-colors disabled:opacity-50"
+                    className={`min-h-[44px] px-4 py-2 border text-xs font-bold uppercase tracking-wider transition-colors disabled:opacity-50 cursor-pointer ${
+                      isDarkMode
+                        ? 'border-[#1C3A6E] text-zinc-300 hover:text-white hover:bg-[#112A4A]'
+                        : 'border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-100'
+                    }`}
                   >
                     Revert
                   </button>
@@ -596,7 +602,7 @@ export const SmartOrderPreview: React.FC<Props> = ({
                 <button
                   type="submit"
                   disabled={isSavingNotes || !hasUnsavedNotes}
-                  className="px-4 py-2 bg-[#0055ff] hover:bg-[#0044cc] text-white text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  className="min-h-[44px] px-4 py-2 bg-[#0055ff] hover:bg-[#0044cc] text-white text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>{isSavingNotes ? 'Saving...' : 'Save Notes'}</span>
@@ -624,7 +630,7 @@ export const SmartOrderPreview: React.FC<Props> = ({
           }`}
         >
           {/* Brand Header */}
-          <div className={`flex justify-between items-start gap-6 sm:gap-8 border-b border-dashed border-zinc-800 pb-8 sm:pb-10 mb-8 sm:mb-10 ${
+          <div className={`flex justify-between items-start gap-6 sm:gap-8 border-b border-dashed pb-8 sm:pb-10 mb-8 sm:mb-10 ${isDarkMode ? 'border-zinc-800' : 'border-zinc-300'} ${
             isCompactMobile
               ? 'flex-col'
               : isForcedDesktop || isForcedTablet
@@ -634,12 +640,12 @@ export const SmartOrderPreview: React.FC<Props> = ({
             <div className="space-y-3 min-w-0">
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <span className="bg-[#0055ff] text-white px-2.5 py-1 text-[11px] font-black uppercase tracking-[0.2em]">STREET THREADX</span>
-                <span className="text-[9px] font-mono text-zinc-500 uppercase">SYS_RELAY_ACTIVE</span>
+                <span className={`text-[9px] font-mono uppercase ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>SYS_RELAY_ACTIVE</span>
               </div>
               <h1 className={`${isCompactMobile ? 'text-2xl' : 'text-2xl sm:text-3xl md:text-4xl'} font-black heading-font italic uppercase tracking-tighter break-words`}>
                 SMART_ORDER_PROT
               </h1>
-              <p className="text-[10px] font-mono text-zinc-400 capitalize max-w-sm">
+              <p className={`text-[10px] font-mono capitalize max-w-sm ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>
                 Engineered streetwear garments tailored individually, tracked globally.
               </p>
             </div>
@@ -651,16 +657,16 @@ export const SmartOrderPreview: React.FC<Props> = ({
                 ? 'items-end text-right'
                 : 'items-start md:items-end text-left md:text-right'
             }`}>
-              <div className="text-[10px] font-black uppercase text-zinc-500">Invoice Tracing QR</div>
+              <div className={`text-[10px] font-black uppercase ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>Invoice Tracing QR</div>
               <div className="p-2.5 bg-white border border-zinc-200 w-fit">
                 <QRCodeSVG value={shareUrl} size={64} level="H" />
               </div>
-              <p className="text-[8px] font-mono text-zinc-400 tracking-wider">SCAN_TO_TRACK_ON_MOBILE</p>
+              <p className={`text-[8px] font-mono tracking-wider ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>SCAN_TO_TRACK_ON_MOBILE</p>
             </div>
           </div>
 
           {/* Core metadata blocks */}
-          <div className={`grid gap-6 sm:gap-8 border-b border-zinc-900 pb-8 sm:pb-10 mb-8 sm:mb-10 text-sm ${
+          <div className={`grid gap-6 sm:gap-8 border-b pb-8 sm:pb-10 mb-8 sm:mb-10 text-sm ${isDarkMode ? 'border-zinc-900' : 'border-zinc-200'} ${
             isCompactMobile
               ? 'grid-cols-1'
               : isForcedTablet
@@ -786,7 +792,7 @@ export const SmartOrderPreview: React.FC<Props> = ({
           } ${isCompactMobile ? 'p-4' : 'p-4 sm:p-5 md:p-8'} rounded-none`}>
             
             {/* Header controls for Logistics Hub */}
-            <div className={`flex justify-between gap-4 border-b border-zinc-900 pb-5 mb-6 ${
+            <div className={`flex justify-between gap-4 border-b pb-5 mb-6 ${isDarkMode ? 'border-zinc-900' : 'border-zinc-200'} ${
               isCompactMobile
                 ? 'flex-col items-start'
                 : isForcedDesktop
@@ -801,14 +807,15 @@ export const SmartOrderPreview: React.FC<Props> = ({
               </div>
               
               {/* Navigation Tabs */}
-              <div className="grid grid-cols-3 sm:flex border border-zinc-800 p-0.5 w-full sm:w-auto sm:max-w-sm">
+              <div className={`grid grid-cols-3 sm:flex border p-0.5 w-full sm:w-auto sm:max-w-sm ${isDarkMode ? 'border-zinc-800 bg-zinc-950' : 'border-zinc-300 bg-white'}`}>
                 <button
                   type="button"
                   onClick={() => setTrackerTab('progress')}
-                  className={`px-2 sm:px-3 py-1.5 text-[9px] font-black uppercase tracking-wider transition-all cursor-pointer truncate ${
+                  aria-pressed={trackerTab === 'progress'}
+                  className={`min-h-[40px] px-2 sm:px-3 py-1.5 text-[9px] font-black uppercase tracking-wider transition-all cursor-pointer truncate ${
                     trackerTab === 'progress' 
                       ? 'bg-[#0055ff] text-white' 
-                      : 'text-zinc-400 hover:text-white'
+                      : isDarkMode ? 'text-zinc-400 hover:text-white' : 'text-zinc-600 hover:text-zinc-900'
                   }`}
                 >
                   🚚 ROUTE & ETA
@@ -816,10 +823,11 @@ export const SmartOrderPreview: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={() => setTrackerTab('checkpoints')}
-                  className={`px-2 sm:px-3 py-1.5 text-[9px] font-black uppercase tracking-wider transition-all cursor-pointer truncate ${
+                  aria-pressed={trackerTab === 'checkpoints'}
+                  className={`min-h-[40px] px-2 sm:px-3 py-1.5 text-[9px] font-black uppercase tracking-wider transition-all cursor-pointer truncate ${
                     trackerTab === 'checkpoints' 
                       ? 'bg-[#0055ff] text-white' 
-                      : 'text-zinc-400 hover:text-white'
+                      : isDarkMode ? 'text-zinc-400 hover:text-white' : 'text-zinc-600 hover:text-zinc-900'
                   }`}
                 >
                   📋 CHECKPOINTS
@@ -827,10 +835,11 @@ export const SmartOrderPreview: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={() => setTrackerTab('telemetry')}
-                  className={`px-2 sm:px-3 py-1.5 text-[9px] font-black uppercase tracking-wider transition-all cursor-pointer truncate ${
+                  aria-pressed={trackerTab === 'telemetry'}
+                  className={`min-h-[40px] px-2 sm:px-3 py-1.5 text-[9px] font-black uppercase tracking-wider transition-all cursor-pointer truncate ${
                     trackerTab === 'telemetry' 
                       ? 'bg-[#0055ff] text-white' 
-                      : 'text-zinc-400 hover:text-white'
+                      : isDarkMode ? 'text-zinc-400 hover:text-white' : 'text-zinc-600 hover:text-zinc-900'
                   }`}
                 >
                   ⚡ TELEMETRY
@@ -1087,15 +1096,17 @@ export const SmartOrderPreview: React.FC<Props> = ({
             {/* TAB CONTENT: 3. telemetry (GPS Ping console simulation) */}
             {trackerTab === 'telemetry' && (
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="text-[10px] font-bold uppercase text-zinc-500 tracking-wider">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className={`text-[10px] font-bold uppercase tracking-wider ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>
                     Interactive SatLink Uplink Router:
                   </div>
                   <button
                     type="button"
                     onClick={handlePingTelemetry}
                     disabled={pingActive}
-                    className="flex items-center gap-1.5 px-3 py-1 bg-zinc-900 border border-zinc-800 text-white text-[9px] font-black uppercase tracking-widest hover:border-[#0055ff] hover:text-[#0055ff] transition-all cursor-pointer disabled:opacity-50"
+                    className={`min-h-[44px] flex items-center gap-1.5 px-3.5 py-2 border text-[9px] font-black uppercase tracking-widest hover:border-[#0055ff] hover:text-[#0055ff] transition-all cursor-pointer disabled:opacity-50 ${
+                      isDarkMode ? 'bg-zinc-900 border-zinc-800 text-white' : 'bg-white border-zinc-300 text-zinc-900'
+                    }`}
                   >
                     <RefreshCw className={`w-3 h-3 ${pingActive ? 'animate-spin text-[#0055ff]' : ''}`} />
                     {pingActive ? "PINGING..." : "PING SATELLITE SIGNAL"}
@@ -1134,11 +1145,11 @@ export const SmartOrderPreview: React.FC<Props> = ({
 
           {/* Ordered Line Items list */}
           <div className="space-y-4 mb-10">
-            <h3 className="text-[10px] font-black uppercase text-zinc-400 tracking-widest border-b border-zinc-900 pb-2">
+            <h3 className={`text-[10px] font-black uppercase tracking-widest border-b pb-2 ${isDarkMode ? 'text-zinc-400 border-zinc-900' : 'text-zinc-600 border-zinc-200'}`}>
               GARMENTS_PAYLOAD // ITEMS
             </h3>
             
-            <div className="divide-y divide-zinc-900">
+            <div className={`divide-y ${isDarkMode ? 'divide-zinc-900' : 'divide-zinc-200'}`}>
               {order.orderItems?.map((item, idx) => {
                 const product = products.find(p => p.id === item.productId);
                 const normStatus = (order.status || 'PENDING').toUpperCase();
@@ -1248,7 +1259,7 @@ export const SmartOrderPreview: React.FC<Props> = ({
           </div>
 
           {/* Additional details: order notes, screenshot & payment method, grand billing breakdown */}
-          <div className={`grid gap-6 sm:gap-8 pt-8 border-t border-dashed border-zinc-800 ${
+          <div className={`grid gap-6 sm:gap-8 pt-8 border-t border-dashed ${isDarkMode ? 'border-zinc-800' : 'border-zinc-300'} ${
             isCompactMobile
               ? 'grid-cols-1'
               : isForcedDesktop
@@ -1267,11 +1278,11 @@ export const SmartOrderPreview: React.FC<Props> = ({
                 </h4>
                 <div className="space-y-2 text-xs">
                   <div className="flex justify-between">
-                    <span className="text-zinc-500">Method:</span>
+                    <span className={isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}>Method:</span>
                     <span className="font-semibold uppercase">{order.paymentMethod || 'bKash'}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-zinc-500">Status:</span>
+                    <span className={isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}>Status:</span>
                     <span className={`font-black uppercase text-[10px] ${
                       order.paymentStatus === 'FULLY_PAID' || order.paymentStatus === 'ADVANCE_VERIFIED'
                         ? 'text-emerald-500'
@@ -1282,13 +1293,13 @@ export const SmartOrderPreview: React.FC<Props> = ({
                   </div>
                   {order.transactionId && (
                     <div className="flex justify-between">
-                      <span className="text-zinc-500">TrxID:</span>
+                      <span className={isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}>TrxID:</span>
                       <span className="font-mono font-bold">{order.transactionId}</span>
                     </div>
                   )}
                   {order.senderNumber && (
                     <div className="flex justify-between">
-                      <span className="text-zinc-500">Sender:</span>
+                      <span className={isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}>Sender:</span>
                       <span className="font-mono">{order.senderNumber}</span>
                     </div>
                   )}
@@ -1298,14 +1309,14 @@ export const SmartOrderPreview: React.FC<Props> = ({
               {/* Delivery instructions / notes */}
               {(order.notes || order.deliveryInstructions) && (
                 <div className="space-y-2">
-                  <div className="text-[10px] font-black uppercase text-zinc-500 tracking-wider">Instructions & Notes</div>
+                  <div className={`text-[10px] font-black uppercase tracking-wider ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>Instructions & Notes</div>
                   {order.notes && (
                     <p className={`p-4 border text-xs italic ${isDarkMode ? 'border-zinc-900 bg-black text-zinc-300' : 'border-zinc-200 bg-white text-zinc-700'}`}>
                       "{order.notes}"
                     </p>
                   )}
                   {order.deliveryInstructions && (
-                    <p className="p-3 bg-[#0055ff]/5 border border-[#0055ff]/15 text-[11px] text-zinc-300">
+                    <p className={`p-3 bg-[#0055ff]/5 border border-[#0055ff]/15 text-[11px] ${isDarkMode ? 'text-zinc-300' : 'text-zinc-700'}`}>
                       <span className="font-black text-[#0055ff] uppercase tracking-wider text-[9px] block mb-1">Courier Guide</span>
                       {order.deliveryInstructions}
                     </p>
@@ -1316,8 +1327,8 @@ export const SmartOrderPreview: React.FC<Props> = ({
               {/* Payment Screenshot (MFS) */}
               {order.transactionScreenshot && (
                 <div className="space-y-2">
-                  <div className="text-[10px] font-black uppercase text-zinc-500 tracking-wider">Submitted Deposit Screenshot</div>
-                  <div className="w-full max-h-56 overflow-hidden border border-zinc-900 bg-black flex items-center justify-center p-2">
+                  <div className={`text-[10px] font-black uppercase tracking-wider ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>Submitted Deposit Screenshot</div>
+                  <div className={`w-full max-h-56 overflow-hidden border flex items-center justify-center p-2 ${isDarkMode ? 'border-zinc-900 bg-black' : 'border-zinc-200 bg-white'}`}>
                     <img 
                       src={order.transactionScreenshot} 
                       alt="Deposit Slip" 
@@ -1332,13 +1343,13 @@ export const SmartOrderPreview: React.FC<Props> = ({
 
             {/* Financial Ledger card */}
             <div className={`p-6 rounded-none ${isDarkMode ? 'bg-zinc-950 border border-zinc-900' : 'bg-zinc-50 border border-zinc-200'} space-y-4`}>
-              <h4 className="text-[10px] font-black uppercase text-zinc-400 tracking-widest border-b border-zinc-900 pb-2">
+              <h4 className={`text-[10px] font-black uppercase tracking-widest border-b pb-2 ${isDarkMode ? 'text-zinc-400 border-zinc-900' : 'text-zinc-600 border-zinc-200'}`}>
                 FINANCIAL_LEDGER_BALANCE
               </h4>
               
               <div className="space-y-2.5 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-zinc-500 uppercase font-bold text-[9px]">Goods Subtotal</span>
+                  <span className={`uppercase font-bold text-[9px] ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>Goods Subtotal</span>
                   <span className="font-mono">৳{order.subtotal?.toLocaleString() || (order.total - 60).toLocaleString()}</span>
                 </div>
                 
@@ -1350,33 +1361,33 @@ export const SmartOrderPreview: React.FC<Props> = ({
                 )}
                 
                 <div className="flex justify-between">
-                  <span className="text-zinc-500 uppercase font-bold text-[9px]">VAT / Taxes</span>
+                  <span className={`uppercase font-bold text-[9px] ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>VAT / Taxes</span>
                   <span className="font-mono">৳0</span>
                 </div>
                 
                 <div className="flex justify-between">
-                  <span className="text-zinc-500 uppercase font-bold text-[9px]">Shipping Charges</span>
+                  <span className={`uppercase font-bold text-[9px] ${isDarkMode ? 'text-zinc-400' : 'text-zinc-600'}`}>Shipping Charges</span>
                   <span className="font-mono">৳60</span>
                 </div>
                 
-                <div className="pt-2 border-t border-zinc-900 flex justify-between font-bold text-sm">
+                <div className={`pt-2 border-t flex justify-between font-bold text-sm ${isDarkMode ? 'border-zinc-900' : 'border-zinc-200'}`}>
                   <span className="uppercase text-[10px] font-black">Grand Total (Net)</span>
                   <span className="text-[#0055ff] font-mono">৳{order.total.toLocaleString()}</span>
                 </div>
                 
-                <div className="pt-3 border-t border-dashed border-zinc-800 flex justify-between text-emerald-500 bg-emerald-500/5 p-2 font-black uppercase text-[10px] tracking-wide">
+                <div className={`pt-3 border-t border-dashed flex justify-between bg-emerald-500/5 p-2 font-black uppercase text-[10px] tracking-wide ${isDarkMode ? 'border-zinc-800 text-emerald-400' : 'border-zinc-300 text-emerald-700'}`}>
                   <span>Advance Deposited</span>
                   <span className="font-mono">৳{order.advancePaid?.toLocaleString() || '0'}</span>
                 </div>
                 
-                <div className="flex justify-between text-rose-500 bg-rose-500/5 p-2 font-black uppercase text-[10px] tracking-wide">
+                <div className={`flex justify-between bg-rose-500/5 p-2 font-black uppercase text-[10px] tracking-wide ${isDarkMode ? 'text-rose-400' : 'text-rose-700'}`}>
                   <span>Due Balance on Delivery</span>
                   <span className="font-mono">৳{order.dueAmount?.toLocaleString() || '0'}</span>
                 </div>
               </div>
 
               {/* Security Shield Disclaimer */}
-              <div className="mt-6 flex gap-2 items-start p-3 bg-zinc-900/30 text-[9px] text-zinc-500 leading-relaxed border border-zinc-900">
+              <div className={`mt-6 flex gap-2 items-start p-3 text-[9px] leading-relaxed border ${isDarkMode ? 'bg-zinc-900/30 text-zinc-400 border-zinc-900' : 'bg-white text-zinc-600 border-zinc-200'}`}>
                 <ShieldAlert className="w-4 h-4 text-[#0055ff] shrink-0" />
                 <p>
                   This billing receipt marks secure cryptographic confirmation of deposit. For any issues referencing logistics tracking or refund relays, quote the Trace ID directly to system operators.

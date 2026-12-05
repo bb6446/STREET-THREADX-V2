@@ -363,6 +363,11 @@ export interface SocialSettings {
     announcementColor?: string;
   };
   categorySEO?: CategorySEO[];
+  globalSeo?: {
+    description: string;
+    ogImageUrl: string;
+    keywords: string;
+  };
   sale?: {
     enabled: boolean;
     endTime: string; // ISO string

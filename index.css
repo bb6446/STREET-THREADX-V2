@@ -29,11 +29,24 @@
   --border-hairline: #27272a;
 }
 
+html {
+  overflow-x: clip;
+  scroll-padding-top: 6rem;
+}
+
 body {
   font-family: var(--font-sans);
   background-color: var(--bg-canvas);
   color: var(--text-primary);
+  overflow-x: clip;
+  min-height: 100dvh;
+  -webkit-tap-highlight-color: transparent;
   transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #0055ff;
+  outline-offset: 2px;
 }
 
 .heading-font {
@@ -80,10 +93,27 @@ body {
     scrollbar-width: none;
   }
   .pb-safe {
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), 0px);
   }
   .pt-safe {
-    padding-top: env(safe-area-inset-top, 0px);
+    padding-top: max(env(safe-area-inset-top, 0px), 0px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  #order-status-timeline .dispatched-badge-pulsate,
+  #order-status-timeline .dispatched-badge-pulsate .secondary-glow-halo,
+  #order-status-timeline .dispatched-badge-pulsate .status-secondary-ring,
+  #order-status-timeline .dispatched-badge-pulsate .secondary-ring,
+  #order-status-timeline .dispatched-badge-pulsate .status-secondary-ring-wave,
+  #order-status-timeline .dispatched-badge-pulsate .secondary-ring-wave,
+  #order-status-timeline .dispatched-badge-pulsate .broadcast-signal-aura {
+    animation: none !important;
+    transition: none !important;
   }
 }
 

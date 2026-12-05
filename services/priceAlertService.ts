@@ -159,7 +159,9 @@ export const priceAlertService = {
     callback: (alerts: PriceAlert[]) => void
   ): () => void {
     const normalizedEmail = userEmail.trim().toLowerCase();
-    if (!normalizedEmail) {
+    const currentUser = auth.currentUser;
+    const authEmail = (currentUser?.email || '').trim().toLowerCase();
+    if (!normalizedEmail || !currentUser || currentUser.isAnonymous || !currentUser.emailVerified || authEmail !== normalizedEmail) {
       callback([]);
       return () => {};
     }
@@ -179,7 +181,17 @@ export const priceAlertService = {
         list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
         callback(list);
       },
-      (error) => {
+      (error: any) => {
+        if (
+          error?.code === 'permission-denied' ||
+          error?.code === 'unavailable' ||
+          error?.code === 'cancelled' ||
+          error?.name === 'AbortError' ||
+          error?.message?.includes('offline')
+        ) {
+          callback([]);
+          return;
+        }
         handleFirestoreError(error, OperationType.LIST, COLLECTION_NAME);
       }
     );

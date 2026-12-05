@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Ruler, Image as ImageIcon, Table } from 'lucide-react';
 import { Product, SocialSettings } from '../types';
+import { useTheme } from '../hooks/useTheme';
+import { useOverlayAccessibility } from '../hooks/useOverlayAccessibility';
 
 interface Props {
   isOpen: boolean;
@@ -40,6 +42,7 @@ function formatMeasure(inches: number, unit: 'in' | 'cm'): string {
 }
 
 export const SizeGuideModal: React.FC<Props> = ({ isOpen, onClose, product, socialSettings }) => {
+  const { isDark } = useTheme();
   const customChartImage = product?.sizeChartImage || socialSettings?.sizeChartImage;
   const isHoodieDefault = product?.category === 'Hoodies' || product?.category === 'Sweaters';
 
@@ -49,6 +52,11 @@ export const SizeGuideModal: React.FC<Props> = ({ isOpen, onClose, product, soci
   const [unit, setUnit] = useState<'in' | 'cm'>('in');
   const [viewMode, setViewMode] = useState<'table' | 'image'>('table');
 
+  useOverlayAccessibility({
+    isOpen,
+    onClose,
+  });
+
   useEffect(() => {
     if (!isOpen) return;
     setGarmentType(
@@ -57,22 +65,13 @@ export const SizeGuideModal: React.FC<Props> = ({ isOpen, onClose, product, soci
     setViewMode('table');
   }, [isOpen, product?.category]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
-
   const rows = garmentType === 'hoodies' ? HOODIE_MEASUREMENTS : TEE_MEASUREMENTS;
 
   return (
     <AnimatePresence>
       {isOpen && (
         <div
-          className="fixed inset-0 z-[130] flex items-end sm:items-center justify-center sm:p-4"
+          className="fixed inset-0 z-[130] flex items-end sm:items-center justify-center p-0 sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="stx-size-guide-title"
@@ -82,7 +81,7 @@ export const SizeGuideModal: React.FC<Props> = ({ isOpen, onClose, product, soci
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="absolute inset-0 bg-black/70 backdrop-blur-xs"
+            className="absolute inset-0 bg-black/75 backdrop-blur-xs"
           />
 
           <motion.div
@@ -90,21 +89,31 @@ export const SizeGuideModal: React.FC<Props> = ({ isOpen, onClose, product, soci
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.98 }}
             transition={{ duration: 0.18 }}
-            className="relative w-full max-w-2xl max-h-[90dvh] overflow-y-auto bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 shadow-2xl text-zinc-900 dark:text-zinc-100"
+            className={`relative w-full max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden border-t sm:border shadow-2xl pb-safe ${
+              isDark
+                ? 'bg-[#111113] border-zinc-800 text-zinc-100'
+                : 'bg-white border-zinc-200 text-zinc-900'
+            }`}
           >
             {/* Header */}
-            <div className="sticky top-0 z-10 flex items-center justify-between px-5 sm:px-6 py-4 bg-white dark:bg-[#111113] border-b border-zinc-200 dark:border-zinc-800">
+            <div
+              className={`shrink-0 flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-b ${
+                isDark ? 'bg-[#111113] border-zinc-800' : 'bg-white border-zinc-200'
+              }`}
+            >
               <div className="flex items-center gap-2.5 min-w-0">
-                <Ruler className="w-4 h-4 text-zinc-900 dark:text-white shrink-0" />
+                <Ruler className={`w-4 h-4 shrink-0 ${isDark ? 'text-white' : 'text-zinc-900'}`} />
                 <div className="min-w-0">
                   <h2
                     id="stx-size-guide-title"
-                    className="text-base font-bold tracking-tight text-zinc-900 dark:text-white truncate"
+                    className={`text-base font-bold tracking-tight truncate ${
+                      isDark ? 'text-white' : 'text-zinc-900'
+                    }`}
                   >
                     Street ThreadX Size Guide
                   </h2>
                   {product?.name && (
-                    <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                    <p className={`text-xs truncate ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                       {product.name}
                     </p>
                   )}
@@ -113,26 +122,39 @@ export const SizeGuideModal: React.FC<Props> = ({ isOpen, onClose, product, soci
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close size guide"
-                className="min-w-[40px] min-h-[40px] flex items-center justify-center text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors cursor-pointer"
+                aria-label="Close"
+                title="Close size guide"
+                className={`min-w-[44px] min-h-[44px] w-11 h-11 flex items-center justify-center border transition-colors cursor-pointer shrink-0 ${
+                  isDark
+                    ? 'border-zinc-800 bg-zinc-900 text-zinc-200 hover:text-white hover:border-zinc-600'
+                    : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:text-zinc-950 hover:border-zinc-400'
+                }`}
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Garment Selector & Unit Switcher */}
-            <div className="px-5 sm:px-6 pt-5 pb-4 flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 dark:border-zinc-800/80">
-              <div className="inline-flex bg-zinc-100 dark:bg-zinc-900 p-1 gap-1">
+            <div
+              className={`shrink-0 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b ${
+                isDark ? 'border-zinc-800/80' : 'border-zinc-200'
+              }`}
+            >
+              <div className={`inline-flex flex-wrap p-1 gap-1 ${isDark ? 'bg-zinc-900' : 'bg-zinc-100'}`}>
                 <button
                   type="button"
                   onClick={() => {
                     setGarmentType('tees');
                     setViewMode('table');
                   }}
-                  className={`min-h-[36px] px-3.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`min-h-[44px] px-3.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                     garmentType === 'tees' && viewMode === 'table'
-                      ? 'bg-zinc-900 dark:bg-white text-white dark:text-zinc-900'
-                      : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
+                      ? isDark
+                        ? 'bg-white text-zinc-900'
+                        : 'bg-zinc-900 text-white'
+                      : isDark
+                      ? 'text-zinc-400 hover:text-white'
+                      : 'text-zinc-600 hover:text-zinc-900'
                   }`}
                 >
                   Drop-Shoulder Tees
@@ -143,10 +165,14 @@ export const SizeGuideModal: React.FC<Props> = ({ isOpen, onClose, product, soci
                     setGarmentType('hoodies');
                     setViewMode('table');
                   }}
-                  className={`min-h-[36px] px-3.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`min-h-[44px] px-3.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                     garmentType === 'hoodies' && viewMode === 'table'
-                      ? 'bg-zinc-900 dark:bg-white text-white dark:text-zinc-900'
-                      : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
+                      ? isDark
+                        ? 'bg-white text-zinc-900'
+                        : 'bg-zinc-900 text-white'
+                      : isDark
+                      ? 'text-zinc-400 hover:text-white'
+                      : 'text-zinc-600 hover:text-zinc-900'
                   }`}
                 >
                   Heavyweight Hoodies
@@ -155,10 +181,14 @@ export const SizeGuideModal: React.FC<Props> = ({ isOpen, onClose, product, soci
                   <button
                     type="button"
                     onClick={() => setViewMode('image')}
-                    className={`min-h-[36px] px-3 inline-flex items-center gap-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                    className={`min-h-[44px] px-3 inline-flex items-center gap-1.5 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                       viewMode === 'image'
-                        ? 'bg-zinc-900 dark:bg-white text-white dark:text-zinc-900'
-                        : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
+                        ? isDark
+                          ? 'bg-white text-zinc-900'
+                          : 'bg-zinc-900 text-white'
+                        : isDark
+                        ? 'text-zinc-400 hover:text-white'
+                        : 'text-zinc-600 hover:text-zinc-900'
                     }`}
                   >
                     <ImageIcon className="w-3.5 h-3.5" />
@@ -168,14 +198,18 @@ export const SizeGuideModal: React.FC<Props> = ({ isOpen, onClose, product, soci
               </div>
 
               {viewMode === 'table' && (
-                <div className="inline-flex items-center bg-zinc-100 dark:bg-zinc-900 p-1 gap-1">
+                <div className={`inline-flex items-center p-1 gap-1 ${isDark ? 'bg-zinc-900' : 'bg-zinc-100'}`}>
                   <button
                     type="button"
                     onClick={() => setUnit('in')}
-                    className={`min-h-[32px] px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`min-h-[44px] px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
                       unit === 'in'
-                        ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-xs'
-                        : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
+                        ? isDark
+                          ? 'bg-zinc-800 text-white shadow-xs'
+                          : 'bg-white text-zinc-900 shadow-xs'
+                        : isDark
+                        ? 'text-zinc-400 hover:text-white'
+                        : 'text-zinc-600 hover:text-zinc-900'
                     }`}
                   >
                     Inches
@@ -183,10 +217,14 @@ export const SizeGuideModal: React.FC<Props> = ({ isOpen, onClose, product, soci
                   <button
                     type="button"
                     onClick={() => setUnit('cm')}
-                    className={`min-h-[32px] px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`min-h-[44px] px-3.5 text-xs font-semibold transition-colors cursor-pointer ${
                       unit === 'cm'
-                        ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-xs'
-                        : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
+                        ? isDark
+                          ? 'bg-zinc-800 text-white shadow-xs'
+                          : 'bg-white text-zinc-900 shadow-xs'
+                        : isDark
+                        ? 'text-zinc-400 hover:text-white'
+                        : 'text-zinc-600 hover:text-zinc-900'
                     }`}
                   >
                     CM
@@ -195,11 +233,15 @@ export const SizeGuideModal: React.FC<Props> = ({ isOpen, onClose, product, soci
               )}
             </div>
 
-            {/* Body */}
-            <div className="p-5 sm:p-6 space-y-5">
+            {/* Scrollable Body */}
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-5">
               {viewMode === 'image' && customChartImage ? (
                 <div className="space-y-3">
-                  <div className="border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-3 flex items-center justify-center">
+                  <div
+                    className={`border p-3 flex items-center justify-center ${
+                      isDark ? 'border-zinc-800 bg-zinc-950' : 'border-zinc-200 bg-zinc-50'
+                    }`}
+                  >
                     <img
                       src={customChartImage}
                       alt="Product Size Chart"
@@ -210,7 +252,9 @@ export const SizeGuideModal: React.FC<Props> = ({ isOpen, onClose, product, soci
                   <button
                     type="button"
                     onClick={() => setViewMode('table')}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white cursor-pointer"
+                    className={`min-h-[44px] inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer ${
+                      isDark ? 'text-zinc-300 hover:text-white' : 'text-zinc-700 hover:text-zinc-950'
+                    }`}
                   >
                     <Table className="w-3.5 h-3.5" />
                     Switch back to measurement table
@@ -218,7 +262,11 @@ export const SizeGuideModal: React.FC<Props> = ({ isOpen, onClose, product, soci
                 </div>
               ) : (
                 <>
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                  <div
+                    className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${
+                      isDark ? 'text-zinc-400' : 'text-zinc-600'
+                    }`}
+                  >
                     <span>
                       {garmentType === 'hoodies'
                         ? '420–450 GSM Boxy Drop-Shoulder Hoodie Fit'
@@ -230,10 +278,16 @@ export const SizeGuideModal: React.FC<Props> = ({ isOpen, onClose, product, soci
                   </div>
 
                   {/* Clean Measurement Table */}
-                  <div className="overflow-x-auto border border-zinc-200 dark:border-zinc-800">
+                  <div className={`overflow-x-auto border ${isDark ? 'border-zinc-800' : 'border-zinc-200'}`}>
                     <table className="w-full text-left border-collapse">
                       <thead>
-                        <tr className="bg-zinc-50 dark:bg-zinc-900/70 border-b border-zinc-200 dark:border-zinc-800 text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+                        <tr
+                          className={`border-b text-xs font-semibold ${
+                            isDark
+                              ? 'bg-zinc-900/70 border-zinc-800 text-zinc-300'
+                              : 'bg-zinc-50 border-zinc-200 text-zinc-700'
+                          }`}
+                        >
                           <th className="py-3 px-4">Size</th>
                           <th className="py-3 px-4">Chest (Round)</th>
                           <th className="py-3 px-4">Length</th>
@@ -241,25 +295,27 @@ export const SizeGuideModal: React.FC<Props> = ({ isOpen, onClose, product, soci
                           <th className="py-3 px-4 hidden sm:table-cell">Suggested Height</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800 text-sm">
+                      <tbody className={`divide-y text-sm ${isDark ? 'divide-zinc-800' : 'divide-zinc-200'}`}>
                         {rows.map((row) => (
                           <tr
                             key={row.size}
-                            className="hover:bg-zinc-50 dark:hover:bg-zinc-900/40 transition-colors"
+                            className={`transition-colors ${
+                              isDark ? 'hover:bg-zinc-900/40' : 'hover:bg-zinc-50'
+                            }`}
                           >
-                            <td className="py-3 px-4 font-bold text-zinc-900 dark:text-white">
+                            <td className={`py-3 px-4 font-bold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
                               {row.size}
                             </td>
-                            <td className="py-3 px-4 font-mono tabular-nums text-zinc-800 dark:text-zinc-200">
+                            <td className={`py-3 px-4 font-mono tabular-nums ${isDark ? 'text-zinc-200' : 'text-zinc-800'}`}>
                               {formatMeasure(row.chestIn, unit)}
                             </td>
-                            <td className="py-3 px-4 font-mono tabular-nums text-zinc-800 dark:text-zinc-200">
+                            <td className={`py-3 px-4 font-mono tabular-nums ${isDark ? 'text-zinc-200' : 'text-zinc-800'}`}>
                               {formatMeasure(row.lengthIn, unit)}
                             </td>
-                            <td className="py-3 px-4 font-mono tabular-nums text-zinc-600 dark:text-zinc-400">
+                            <td className={`py-3 px-4 font-mono tabular-nums ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                               {formatMeasure(row.shoulderIn, unit)}
                             </td>
-                            <td className="py-3 px-4 font-mono tabular-nums text-xs text-zinc-500 dark:text-zinc-400 hidden sm:table-cell">
+                            <td className={`py-3 px-4 font-mono tabular-nums text-xs hidden sm:table-cell ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                               {row.fitRange}
                             </td>
                           </tr>
@@ -269,11 +325,15 @@ export const SizeGuideModal: React.FC<Props> = ({ isOpen, onClose, product, soci
                   </div>
 
                   {/* How to Measure + Diagram */}
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 pt-2 border-t border-zinc-200 dark:border-zinc-800 items-center">
+                  <div
+                    className={`grid grid-cols-1 sm:grid-cols-12 gap-4 pt-4 border-t items-center ${
+                      isDark ? 'border-zinc-800' : 'border-zinc-200'
+                    }`}
+                  >
                     <div className="sm:col-span-4 flex justify-center py-2">
                       <svg
                         viewBox="0 0 180 150"
-                        className="w-36 h-32 text-zinc-900 dark:text-zinc-200"
+                        className={`w-36 h-32 ${isDark ? 'text-zinc-200' : 'text-zinc-900'}`}
                         fill="none"
                         aria-hidden="true"
                       >
@@ -281,31 +341,41 @@ export const SizeGuideModal: React.FC<Props> = ({ isOpen, onClose, product, soci
                           d="M52 24 L72 16 Q90 26 108 16 L128 24 L162 46 L146 72 L130 62 L130 134 L50 134 L50 62 L34 72 L18 46 Z"
                           stroke="currentColor"
                           strokeWidth="1.75"
-                          className="fill-zinc-50 dark:fill-zinc-900"
+                          fill={isDark ? '#18181b' : '#fafafa'}
                         />
-                        {/* Chest line */}
                         <line x1="52" y1="74" x2="128" y2="74" stroke="#2563eb" strokeWidth="1.5" strokeDasharray="3 3" />
-                        <text x="90" y="68" textAnchor="middle" className="fill-blue-600 dark:fill-blue-400 text-[9px] font-bold">
+                        <text
+                          x="90"
+                          y="68"
+                          textAnchor="middle"
+                          className="text-[9px] font-bold"
+                          fill={isDark ? '#60a5fa' : '#2563eb'}
+                        >
                           CHEST
                         </text>
-                        {/* Length line */}
                         <line x1="112" y1="22" x2="112" y2="132" stroke="#059669" strokeWidth="1.5" strokeDasharray="3 3" />
-                        <text x="122" y="106" textAnchor="start" className="fill-emerald-600 dark:fill-emerald-400 text-[9px] font-bold">
+                        <text
+                          x="122"
+                          y="106"
+                          textAnchor="start"
+                          className="text-[9px] font-bold"
+                          fill={isDark ? '#34d399' : '#059669'}
+                        >
                           LENGTH
                         </text>
                       </svg>
                     </div>
-                    <div className="sm:col-span-8 space-y-2 text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                      <p className="font-semibold text-zinc-900 dark:text-white">
+                    <div className={`sm:col-span-8 space-y-2 text-xs leading-relaxed ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                      <p className={`font-semibold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
                         How to Measure &amp; Fit Advice
                       </p>
                       <p>
-                        <strong className="text-zinc-800 dark:text-zinc-200">Chest:</strong> Measure flat across the garment 1 inch below the armhole and double for full round chest.
+                        <strong className={isDark ? 'text-zinc-200' : 'text-zinc-800'}>Chest:</strong> Measure flat across the garment 1 inch below the armhole and double for full round chest.
                       </p>
                       <p>
-                        <strong className="text-zinc-800 dark:text-zinc-200">Length:</strong> Measure straight down from the highest point of the shoulder seam to the bottom hem.
+                        <strong className={isDark ? 'text-zinc-200' : 'text-zinc-800'}>Length:</strong> Measure straight down from the highest point of the shoulder seam to the bottom hem.
                       </p>
-                      <p className="text-zinc-500 dark:text-zinc-400">
+                      <p className={isDark ? 'text-zinc-400' : 'text-zinc-600'}>
                         Relaxed streetwear drop-shoulder cut (±0.5" tolerance). Order your normal size for a boxy fit, or one size down for a standard fit.
                       </p>
                     </div>

@@ -62,7 +62,7 @@ export const QuickView3DPreview: React.FC<QuickView3DPreviewProps> = ({
     return () => window.cancelAnimationFrame(rafId);
   }, [isAutoOrbiting, isDragging]);
 
-  // Lightweight 3D turntable ring & floor studio light canvas
+  // Lightweight 3D turntable plinth, ambient occlusion, and soft studio light canvas
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -81,42 +81,81 @@ export const QuickView3DPreview: React.FC<QuickView3DPreviewProps> = ({
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, width, height);
 
+    const rad = (yaw * Math.PI) / 180;
+    const sinYaw = Math.sin(rad);
+    const absCos = Math.abs(Math.cos(rad));
     const cx = width / 2;
     const cy = height * 0.84;
-    const rx = Math.min(130, width * 0.36);
+    const rx = Math.min(132, width * 0.36);
     const ry = 22;
 
-    // Ambient spotlight aura
-    const glow = ctx.createRadialGradient(cx, height * 0.44, 18, cx, height * 0.48, width * 0.52);
+    // 1. Soft overhead studio key-light dome (tracks subtle yaw/pitch offset)
+    const keySpotX = cx - sinYaw * 34;
+    const keySpotY = height * 0.24 - pitch * 1.4;
+    const keyGlow = ctx.createRadialGradient(keySpotX, keySpotY, 12, cx, height * 0.44, width * 0.62);
     if (isDark) {
-      glow.addColorStop(0, 'rgba(0, 85, 255, 0.20)');
-      glow.addColorStop(0.55, 'rgba(255, 255, 255, 0.05)');
-      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      keyGlow.addColorStop(0, 'rgba(148, 197, 255, 0.14)');
+      keyGlow.addColorStop(0.38, 'rgba(0, 85, 255, 0.15)');
+      keyGlow.addColorStop(0.72, 'rgba(255, 255, 255, 0.03)');
+      keyGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
     } else {
-      glow.addColorStop(0, 'rgba(250, 237, 235, 0.95)');
-      glow.addColorStop(0.6, 'rgba(24, 24, 27, 0.04)');
-      glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      keyGlow.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
+      keyGlow.addColorStop(0.45, 'rgba(250, 237, 235, 0.85)');
+      keyGlow.addColorStop(0.8, 'rgba(24, 24, 27, 0.03)');
+      keyGlow.addColorStop(1, 'rgba(255, 255, 255, 0)');
     }
-    ctx.fillStyle = glow;
+    ctx.fillStyle = keyGlow;
     ctx.fillRect(0, 0, width, height);
 
-    // Subtle floor shadow under floating garment card
-    const shadow = ctx.createRadialGradient(cx, cy, 4, cx, cy, rx * 0.9);
-    shadow.addColorStop(0, isDark ? 'rgba(0, 0, 0, 0.72)' : 'rgba(17, 17, 17, 0.22)');
-    shadow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = shadow;
+    // 2. Subtle matte turntable plinth fill + outer ambient falloff
+    const plinthGrad = ctx.createRadialGradient(cx, cy - 4, 10, cx, cy, rx * 1.1);
+    if (isDark) {
+      plinthGrad.addColorStop(0, 'rgba(255, 255, 255, 0.05)');
+      plinthGrad.addColorStop(0.75, 'rgba(255, 255, 255, 0.015)');
+      plinthGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    } else {
+      plinthGrad.addColorStop(0, 'rgba(24, 24, 27, 0.05)');
+      plinthGrad.addColorStop(0.8, 'rgba(24, 24, 27, 0.02)');
+      plinthGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    }
+    ctx.fillStyle = plinthGrad;
     ctx.beginPath();
-    ctx.ellipse(cx, cy, rx * 0.92, ry * 0.95, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, rx * 1.04, ry * 1.08, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Turntable calibration ring with rotating tick marks synced to yaw
+    // 3. Soft directional penumbra shadow (shifts opposite key light & scales with silhouette width)
+    const silhouetteScale = 0.42 + 0.58 * absCos;
+    const penumbraX = cx + sinYaw * 14;
+    const penumbraRx = rx * 0.92 * silhouetteScale;
+    const penumbraRy = ry * (0.78 + (pitch / 40) * 0.15);
+    const penumbra = ctx.createRadialGradient(penumbraX, cy, 4, penumbraX, cy, Math.max(24, penumbraRx));
+    penumbra.addColorStop(0, isDark ? 'rgba(0, 0, 0, 0.68)' : 'rgba(17, 17, 22, 0.22)');
+    penumbra.addColorStop(0.55, isDark ? 'rgba(0, 0, 0, 0.34)' : 'rgba(17, 17, 22, 0.09)');
+    penumbra.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = penumbra;
+    ctx.beginPath();
+    ctx.ellipse(penumbraX, cy + 1, penumbraRx, penumbraRy, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 4. Tight Ground Contact Ambient Occlusion (AO) core directly beneath the garment base
+    const aoRx = rx * (0.28 + 0.44 * absCos);
+    const aoRy = ry * 0.34;
+    const contactAo = ctx.createRadialGradient(cx + sinYaw * 5, cy - 1, 2, cx + sinYaw * 5, cy - 1, Math.max(16, aoRx));
+    contactAo.addColorStop(0, isDark ? 'rgba(0, 0, 0, 0.88)' : 'rgba(15, 15, 20, 0.36)');
+    contactAo.addColorStop(0.6, isDark ? 'rgba(0, 0, 0, 0.42)' : 'rgba(15, 15, 20, 0.14)');
+    contactAo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = contactAo;
+    ctx.beginPath();
+    ctx.ellipse(cx + sinYaw * 5, cy - 1, aoRx, aoRy, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 5. Turntable calibration ring with rotating tick marks synced to yaw
     ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(24, 24, 27, 0.16)';
     ctx.lineWidth = 1.25;
     ctx.beginPath();
     ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    const rad = (yaw * Math.PI) / 180;
     for (let i = 0; i < 12; i++) {
       const a = rad + (i * Math.PI * 2) / 12;
       const x1 = cx + Math.cos(a) * (rx - 4);
@@ -138,7 +177,7 @@ export const QuickView3DPreview: React.FC<QuickView3DPreviewProps> = ({
     }
 
     ctx.restore();
-  }, [yaw, isDark]);
+  }, [yaw, pitch, isDark]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -172,7 +211,17 @@ export const QuickView3DPreview: React.FC<QuickView3DPreviewProps> = ({
   };
 
   const normalizedYaw = ((yaw % 360) + 360) % 360;
-  const glareShift = 50 + Math.sin((normalizedYaw * Math.PI) / 180) * 32;
+  const radYaw = (normalizedYaw * Math.PI) / 180;
+  const sinYaw = Math.sin(radYaw);
+  const cosYaw = Math.cos(radYaw);
+  const rimIntensity = Math.pow(1 - Math.abs(cosYaw), 1.4);
+
+  // World-space light coordinates projected onto front and back faces
+  const frontLightX = 50 - sinYaw * 36;
+  const backLightX = 50 + sinYaw * 36;
+  const lightY = 26 - pitch * 1.5;
+  const shadowSweepAngle = 92 + sinYaw * 42;
+  const backShadowSweepAngle = 92 - sinYaw * 42;
 
   return (
     <div
@@ -203,14 +252,31 @@ export const QuickView3DPreview: React.FC<QuickView3DPreviewProps> = ({
             transform: `rotateX(${pitch.toFixed(2)}deg) rotateY(${yaw.toFixed(2)}deg)`,
           }}
         >
+          {/* Subtle inner core thickness plane for realistic depth near 90° edges */}
+          <div
+            aria-hidden="true"
+            className={`absolute inset-0 pointer-events-none ${
+              isDark ? 'bg-zinc-800/90' : 'bg-zinc-300/90'
+            }`}
+            style={{
+              transform: 'translateZ(0px)',
+            }}
+          />
+
           {/* Front Face */}
           <div
-            className={`absolute inset-0 overflow-hidden border shadow-xl ${
+            className={`absolute inset-0 overflow-hidden border ${
               isDark
-                ? 'bg-zinc-900 border-zinc-700'
-                : 'bg-white border-zinc-200'
+                ? 'bg-zinc-900 border-zinc-700/90'
+                : 'bg-white border-zinc-200/90'
             }`}
-            style={{ backfaceVisibility: 'hidden' }}
+            style={{
+              backfaceVisibility: 'hidden',
+              transform: 'translateZ(2px)',
+              boxShadow: isDark
+                ? '0 22px 40px -12px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.12)'
+                : '0 20px 36px -12px rgba(17, 17, 22, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
+            }}
           >
             <img
               src={frontImage}
@@ -219,25 +285,53 @@ export const QuickView3DPreview: React.FC<QuickView3DPreviewProps> = ({
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover pointer-events-none"
             />
+
+            {/* Soft Material Ambient Occlusion (perimeter vignette + bottom seam shadow) */}
             <div
               aria-hidden="true"
               className="absolute inset-0 pointer-events-none"
               style={{
-                background: `linear-gradient(115deg, transparent ${Math.max(5, glareShift - 24)}%, rgba(255,255,255,0.22) ${glareShift}%, transparent ${Math.min(95, glareShift + 24)}%)`,
+                background: isDark
+                  ? 'radial-gradient(ellipse at 50% 44%, transparent 52%, rgba(0, 0, 0, 0.28) 100%), linear-gradient(to top, rgba(0, 0, 0, 0.34) 0%, transparent 28%)'
+                  : 'radial-gradient(ellipse at 50% 44%, transparent 56%, rgba(17, 17, 22, 0.14) 100%), linear-gradient(to top, rgba(17, 17, 22, 0.18) 0%, transparent 26%)',
+              }}
+            />
+
+            {/* Soft Directional Key Light + Grazing Rim Falloff */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background: `
+                  radial-gradient(circle at ${frontLightX.toFixed(1)}% ${lightY.toFixed(1)}%, rgba(255, 255, 255, ${isDark ? 0.24 : 0.3}) 0%, rgba(255, 255, 255, 0.06) 38%, transparent 70%),
+                  linear-gradient(${shadowSweepAngle.toFixed(1)}deg, rgba(0, 0, 0, ${0.14 + Math.max(0, sinYaw) * 0.16}) 0%, transparent 48%, rgba(255, 255, 255, ${(0.08 + rimIntensity * 0.18).toFixed(3)}) 94%)
+                `,
+              }}
+            />
+
+            {/* Subtle rim highlight ring around beveled garment frame */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                boxShadow: `inset 0 0 18px rgba(0, 0, 0, ${isDark ? 0.42 : 0.14}), inset ${(-sinYaw * 2).toFixed(2)}px 1px 0 rgba(255, 255, 255, ${(0.12 + rimIntensity * 0.22).toFixed(3)})`,
               }}
             />
           </div>
 
-          {/* Back Face (rotates smoothly into view past 90deg) */}
+          {/* Back Face (rotates smoothly into view past 90deg with matched world lighting) */}
           <div
-            className={`absolute inset-0 overflow-hidden border shadow-xl ${
+            className={`absolute inset-0 overflow-hidden border ${
               isDark
-                ? 'bg-zinc-900 border-zinc-700'
-                : 'bg-white border-zinc-200'
+                ? 'bg-zinc-900 border-zinc-700/90'
+                : 'bg-white border-zinc-200/90'
             }`}
             style={{
               backfaceVisibility: 'hidden',
-              transform: 'rotateY(180deg)',
+              transform: 'rotateY(180deg) translateZ(2px)',
+              boxShadow: isDark
+                ? '0 22px 40px -12px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.12)'
+                : '0 20px 36px -12px rgba(17, 17, 22, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
             }}
           >
             <img
@@ -247,11 +341,36 @@ export const QuickView3DPreview: React.FC<QuickView3DPreviewProps> = ({
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover pointer-events-none"
             />
+
+            {/* Soft Material Ambient Occlusion */}
             <div
               aria-hidden="true"
               className="absolute inset-0 pointer-events-none"
               style={{
-                background: `linear-gradient(115deg, transparent ${Math.max(5, 100 - glareShift - 24)}%, rgba(255,255,255,0.18) ${100 - glareShift}%, transparent ${Math.min(95, 100 - glareShift + 24)}%)`,
+                background: isDark
+                  ? 'radial-gradient(ellipse at 50% 44%, transparent 52%, rgba(0, 0, 0, 0.28) 100%), linear-gradient(to top, rgba(0, 0, 0, 0.34) 0%, transparent 28%)'
+                  : 'radial-gradient(ellipse at 50% 44%, transparent 56%, rgba(17, 17, 22, 0.14) 100%), linear-gradient(to top, rgba(17, 17, 22, 0.18) 0%, transparent 26%)',
+              }}
+            />
+
+            {/* Soft Directional Key Light + Grazing Rim Falloff */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background: `
+                  radial-gradient(circle at ${backLightX.toFixed(1)}% ${lightY.toFixed(1)}%, rgba(255, 255, 255, ${isDark ? 0.22 : 0.26}) 0%, rgba(255, 255, 255, 0.05) 38%, transparent 70%),
+                  linear-gradient(${backShadowSweepAngle.toFixed(1)}deg, rgba(0, 0, 0, ${0.14 + Math.max(0, -sinYaw) * 0.16}) 0%, transparent 48%, rgba(255, 255, 255, ${(0.08 + rimIntensity * 0.18).toFixed(3)}) 94%)
+                `,
+              }}
+            />
+
+            {/* Subtle rim highlight ring */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                boxShadow: `inset 0 0 18px rgba(0, 0, 0, ${isDark ? 0.42 : 0.14}), inset ${(sinYaw * 2).toFixed(2)}px 1px 0 rgba(255, 255, 255, ${(0.12 + rimIntensity * 0.22).toFixed(3)})`,
               }}
             />
           </div>

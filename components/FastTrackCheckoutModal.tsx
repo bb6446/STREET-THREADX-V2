@@ -37,6 +37,8 @@ import {
   getGuestProfileDraft,
 } from '../utils/guestOrderStorage';
 import { copyOrderTrackingLink } from '../utils/trackingLink';
+import { useTheme } from '../hooks/useTheme';
+import { useOverlayAccessibility } from '../hooks/useOverlayAccessibility';
 
 interface FastTrackCheckoutModalProps {
   isOpen: boolean;
@@ -57,6 +59,8 @@ interface FastTrackCheckoutModalProps {
 
 type PaymentMethodType = 'bKash' | 'Nagad' | 'Rocket' | 'COD';
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
   isOpen,
   onClose,
@@ -73,6 +77,8 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
   onViewSmartPreview,
   showToast,
 }) => {
+  const { isDark } = useTheme();
+
   // Core 4 fast-track guest fields
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -107,6 +113,20 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
   const [copiedTrackingId, setCopiedTrackingId] = useState(false);
   const [copiedTrackingLink, setCopiedTrackingLink] = useState(false);
 
+  const handleCloseModal = () => {
+    setConfirmedOrder(null);
+    setFieldErrors({});
+    setSubmitError('');
+    setDiscountError('');
+    setAuthBannerError(null);
+    onClose();
+  };
+
+  useOverlayAccessibility({
+    isOpen,
+    onClose: handleCloseModal,
+  });
+
   // Pre-fill from logged-in Google user or saved guest draft on open
   useEffect(() => {
     if (!isOpen) return;
@@ -134,7 +154,15 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
   // Auto-detect Dhaka from address text as user types
   useEffect(() => {
     const lower = address.toLowerCase();
-    if (lower.includes('dhaka') || lower.includes('uttara') || lower.includes('dhanmondi') || lower.includes('mirpur') || lower.includes('gulshan') || lower.includes('banani') || lower.includes('mohammadpur')) {
+    if (
+      lower.includes('dhaka') ||
+      lower.includes('uttara') ||
+      lower.includes('dhanmondi') ||
+      lower.includes('mirpur') ||
+      lower.includes('gulshan') ||
+      lower.includes('banani') ||
+      lower.includes('mohammadpur')
+    ) {
       setDeliveryZone('DHAKA');
     }
   }, [address]);
@@ -195,7 +223,7 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
           total_amount: cartTotal,
         })
         .catch(() => {
-          // Silent background lead capture — never interrupt checkout UX
+          // Silent background lead capture
         });
     }, 1100);
 
@@ -205,6 +233,22 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
   if (!isOpen) return null;
 
   const phoneValid = isValidBdPhone(phone);
+
+  const validateSingleField = (field: 'name' | 'phone' | 'address' | 'trxId' | 'email') => {
+    let message = '';
+    if (field === 'name' && (!name.trim() || name.trim().length < 2)) {
+      message = 'Enter your full name (min 2 characters).';
+    } else if (field === 'phone') {
+      message = getBdPhoneValidationError(phone);
+    } else if (field === 'address' && (!address.trim() || address.trim().length < 6)) {
+      message = 'Enter your full delivery address (House/Road, Area, District).';
+    } else if (field === 'trxId' && (!trxId.trim() || trxId.trim().length < 4)) {
+      message = 'Enter your payment / advance Transaction ID (TrxID).';
+    } else if (field === 'email' && email.trim() && !EMAIL_PATTERN.test(email.trim())) {
+      message = 'Enter a valid email address or leave blank.';
+    }
+    setFieldErrors((prev) => ({ ...prev, [field]: message }));
+  };
 
   const handleCopyMerchant = async () => {
     try {
@@ -244,7 +288,6 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
         });
         showToast(`Signed in as ${resolvedName || resolvedEmail}. Details auto-filled!`);
       } else {
-        // Redirect initiated for mobile in-app browser
         showToast('Redirecting to Google Sign-In...');
       }
     } catch (err: any) {
@@ -270,7 +313,6 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
       setDiscountInput('');
       showToast(`Promo ${coupon.code} applied!`);
     } catch (err) {
-      // Fall back to local prop discountCodes only if API rejected unexpectedly in offline mode
       const localFound = discountCodes.find((c) => c.code.toUpperCase() === raw && c.isActive);
       if (localFound && (!localFound.minPurchase || cartSubtotal >= localFound.minPurchase)) {
         setAppliedDiscount(localFound);
@@ -320,18 +362,21 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
     if (!trxId.trim() || trxId.trim().length < 4) {
       errors.trxId = 'Enter your payment / advance Transaction ID (TrxID).';
     }
-    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    if (email.trim() && !EMAIL_PATTERN.test(email.trim())) {
       errors.email = 'Enter a valid email address or leave blank.';
+      setShowOptionalExtras(true);
     }
 
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) {
       const firstKey = Object.keys(errors)[0];
-      const el = document.getElementById(`ft-checkout-${firstKey}`);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        el.focus();
-      }
+      window.setTimeout(() => {
+        const el = document.getElementById(`ft-checkout-${firstKey}`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.focus();
+        }
+      }, 30);
       return false;
     }
     return true;
@@ -354,7 +399,6 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
       const zoneLabel = deliveryZone === 'DHAKA' ? 'Inside Dhaka' : 'Outside Dhaka';
       const fullShippingAddress = `${address.trim()} (${zoneLabel})`;
 
-      // Commit order & decrement stock atomically via Cloudflare Pages Function (`POST /api/orders`)
       const now = new Date();
       const cleanEmail = email.trim();
       const savedOrder = await api.createOrder({
@@ -374,7 +418,6 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
         coupon_code: appliedDiscount?.code || undefined,
       });
 
-      // Persist Order Tracking ID & phone in localStorage for instant 1-click tracking
       saveLocalTrackedOrder({
         id: savedOrder.id,
         customerName: savedOrder.customerName,
@@ -387,7 +430,6 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
         itemsCount: savedOrder.items,
       });
 
-      // Save non-sensitive guest contact draft for faster repeat orders
       saveGuestProfileDraft({
         name: name.trim(),
         phone: normalizedPhone,
@@ -396,7 +438,6 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
         deliveryZone,
       });
 
-      // Trigger async email confirmation if email is provided (non-blocking)
       if (cleanEmail) {
         fetch('/api/send-order-confirmation', {
           method: 'POST',
@@ -420,68 +461,115 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
     }
   };
 
-  const handleCloseModal = () => {
-    setConfirmedOrder(null);
-    setFieldErrors({});
-    setSubmitError('');
-    setAuthBannerError(null);
-    onClose();
-  };
+  const inputSurfaceClass = (hasError?: boolean, isValidHighlight?: boolean) =>
+    hasError
+      ? isDark
+        ? 'bg-zinc-900 border-rose-500 text-white placeholder-zinc-500'
+        : 'bg-zinc-50 border-rose-500 text-zinc-900 placeholder-zinc-500'
+      : isValidHighlight
+      ? isDark
+        ? 'bg-zinc-900 border-emerald-500 text-white placeholder-zinc-500'
+        : 'bg-zinc-50 border-emerald-600 text-zinc-900 placeholder-zinc-500'
+      : isDark
+      ? 'bg-zinc-900 border-zinc-700 focus:border-[#0055ff] text-white placeholder-zinc-500'
+      : 'bg-zinc-50 border-zinc-300 focus:border-zinc-900 text-zinc-900 placeholder-zinc-500';
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div
+      className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ft-checkout-title"
+    >
       <div
-        className="absolute inset-0 bg-black/65 dark:bg-black/85 backdrop-blur-sm animate-in fade-in duration-200"
+        className={`absolute inset-0 backdrop-blur-sm animate-in fade-in duration-200 ${
+          isDark ? 'bg-black/85' : 'bg-black/65'
+        }`}
         onClick={handleCloseModal}
       />
 
-      <div className="relative w-full max-w-2xl bg-white dark:bg-[#0a0a0a] text-zinc-900 dark:text-white border-t sm:border border-zinc-200 dark:border-zinc-800 shadow-2xl max-h-[94dvh] flex flex-col overflow-hidden animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200 pb-safe">
+      <div
+        className={`relative w-full max-w-2xl border-t sm:border shadow-2xl max-h-[90dvh] sm:max-h-[92dvh] flex flex-col overflow-hidden animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200 pb-safe ${
+          isDark
+            ? 'bg-[#0a0a0a] text-white border-zinc-800'
+            : 'bg-white text-zinc-900 border-zinc-200'
+        }`}
+      >
         {/* Top Header */}
-        <div className="flex items-center justify-between px-5 sm:px-7 py-4 border-b border-zinc-200 dark:border-zinc-800 shrink-0 bg-white dark:bg-[#0a0a0a]">
-          <div>
-            <p className="text-[11px] uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400 font-semibold">
+        <div
+          className={`flex items-center justify-between gap-3 px-4 sm:px-7 py-3.5 sm:py-4 border-b shrink-0 ${
+            isDark ? 'bg-[#0a0a0a] border-zinc-800' : 'bg-white border-zinc-200'
+          }`}
+        >
+          <div className="min-w-0">
+            <p
+              className={`text-[11px] uppercase tracking-[0.2em] font-semibold ${
+                isDark ? 'text-zinc-400' : 'text-zinc-600'
+              }`}
+            >
               {confirmedOrder ? 'Order Confirmed' : 'Fast-Track Guest Checkout'}
             </p>
-            <h2 className="heading-font text-lg sm:text-xl font-bold tracking-tight">
+            <h2 id="ft-checkout-title" className="heading-font text-lg sm:text-xl font-bold tracking-tight truncate">
               {confirmedOrder ? `Tracking ID: ${confirmedOrder.id}` : 'Complete Your Order'}
             </h2>
           </div>
           <button
             type="button"
             onClick={handleCloseModal}
-            aria-label="Close checkout"
-            className="w-10 h-10 flex items-center justify-center border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors cursor-pointer"
+            aria-label="Close"
+            title="Close checkout"
+            className={`min-w-[44px] min-h-[44px] w-11 h-11 flex items-center justify-center border transition-colors cursor-pointer shrink-0 ${
+              isDark
+                ? 'border-zinc-800 bg-zinc-900 text-zinc-200 hover:text-white hover:border-zinc-600'
+                : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:text-zinc-950 hover:border-zinc-400'
+            }`}
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto px-5 sm:px-7 py-5 space-y-5">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-7 py-5 space-y-5">
           {confirmedOrder ? (
             /* ================= INSTANT ORDER CONFIRMATION & TRACKING SCREEN ================= */
             <div className="py-4 space-y-6 text-center animate-in fade-in duration-300">
-              <div className="w-16 h-16 mx-auto bg-emerald-500/15 border border-emerald-500/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <div
+                className={`w-16 h-16 mx-auto bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center ${
+                  isDark ? 'text-emerald-400' : 'text-emerald-600'
+                }`}
+              >
                 <CheckCircle2 size={32} />
               </div>
 
               <div className="space-y-1.5">
-                <h3 className="heading-font text-2xl font-bold text-zinc-900 dark:text-white">
+                <h3 className={`heading-font text-2xl font-bold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
                   Order Placed Successfully!
                 </h3>
-                <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 max-w-md mx-auto">
+                <p className={`text-xs sm:text-sm max-w-md mx-auto ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                   Saved to your device automatically. Use your Tracking ID anytime to follow live delivery status — no password required.
                 </p>
               </div>
 
               {/* Shareable STX-XXXX Tracking ID Card */}
-              <div className="max-w-md mx-auto border border-zinc-200 dark:border-zinc-800 bg-[#FAEDEB]/70 dark:bg-zinc-900/70 p-5 space-y-4">
+              <div
+                className={`max-w-md mx-auto border p-5 space-y-4 ${
+                  isDark ? 'border-zinc-800 bg-zinc-900/70' : 'border-zinc-200 bg-[#FAEDEB]/70'
+                }`}
+              >
                 <div>
-                  <p className="text-[11px] uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400 font-semibold">
+                  <p
+                    className={`text-[11px] uppercase tracking-[0.2em] font-semibold ${
+                      isDark ? 'text-zinc-400' : 'text-zinc-600'
+                    }`}
+                  >
                     Order Tracking ID
                   </p>
-                  <div className="mt-1 flex items-center justify-center gap-3">
-                    <span className="font-mono text-2xl sm:text-3xl font-bold tracking-wider text-zinc-900 dark:text-white select-all">
+                  <div className="mt-1 flex flex-wrap items-center justify-center gap-3">
+                    <span
+                      className={`font-mono text-2xl sm:text-3xl font-bold tracking-wider select-all ${
+                        isDark ? 'text-white' : 'text-zinc-900'
+                      }`}
+                    >
                       {confirmedOrder.id}
                     </span>
                     <button
@@ -496,7 +584,11 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
                           showToast(`Tracking ID: ${confirmedOrder.id}`);
                         }
                       }}
-                      className="px-3 py-1.5 bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-xs font-semibold flex items-center gap-1.5 hover:border-zinc-900 dark:hover:border-white transition-colors cursor-pointer"
+                      className={`min-h-[44px] px-3.5 py-2 border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                        isDark
+                          ? 'bg-zinc-950 border-zinc-700 text-white hover:border-white'
+                          : 'bg-white border-zinc-300 text-zinc-900 hover:border-zinc-900'
+                      }`}
                     >
                       {copiedTrackingId ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
                       <span>{copiedTrackingId ? 'Copied' : 'Copy'}</span>
@@ -504,16 +596,20 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 pt-3 border-t border-zinc-300/60 dark:border-zinc-800 text-left text-xs">
+                <div
+                  className={`grid grid-cols-2 gap-3 pt-3 border-t text-left text-xs ${
+                    isDark ? 'border-zinc-800' : 'border-zinc-300/60'
+                  }`}
+                >
                   <div>
-                    <span className="text-zinc-500 dark:text-zinc-400 block">Total Payable</span>
-                    <strong className="font-mono text-sm text-zinc-900 dark:text-white">
+                    <span className={`block ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>Total Payable</span>
+                    <strong className={`font-mono text-sm ${isDark ? 'text-white' : 'text-zinc-900'}`}>
                       ৳{confirmedOrder.total.toLocaleString()}
                     </strong>
                   </div>
                   <div>
-                    <span className="text-zinc-500 dark:text-zinc-400 block">Due on Delivery</span>
-                    <strong className="font-mono text-sm text-emerald-700 dark:text-emerald-400">
+                    <span className={`block ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>Due on Delivery</span>
+                    <strong className={`font-mono text-sm ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
                       ৳{(confirmedOrder.dueAmount ?? 0).toLocaleString()}
                     </strong>
                   </div>
@@ -576,7 +672,9 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
                           handleCloseModal();
                           onTrackOrder(id);
                         }}
-                        className="min-h-[46px] px-5 py-3 bg-[#111111] dark:bg-[#0055ff] hover:bg-zinc-800 dark:hover:bg-[#0044cc] text-white text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                        className={`min-h-[46px] px-5 py-3 text-white text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                          isDark ? 'bg-[#0055ff] hover:bg-[#0044cc]' : 'bg-[#111111] hover:bg-zinc-800'
+                        }`}
                       >
                         <Navigation size={15} />
                         <span>Track Order Live</span>
@@ -594,7 +692,11 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
                             showToast(`Track at #track=${confirmedOrder.id}`);
                           }
                         }}
-                        className="min-h-[46px] px-5 py-3 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white hover:border-zinc-900 dark:hover:border-white text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                        className={`min-h-[46px] px-5 py-3 border text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                          isDark
+                            ? 'bg-zinc-900 border-zinc-700 text-white hover:border-white'
+                            : 'bg-white border-zinc-300 text-zinc-900 hover:border-zinc-900'
+                        }`}
                       >
                         {copiedTrackingLink ? <Check size={15} className="text-emerald-500" /> : <Share2 size={15} />}
                         <span>{copiedTrackingLink ? 'Link Copied!' : 'Share Track Link'}</span>
@@ -612,16 +714,20 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
                     handleCloseModal();
                     onViewSmartPreview(orderToView);
                   }}
-                  className="text-xs font-semibold text-zinc-700 dark:text-[#4da6ff] hover:underline flex items-center gap-1.5 cursor-pointer"
+                  className={`min-h-[44px] px-2 text-xs font-semibold hover:underline flex items-center gap-1.5 cursor-pointer ${
+                    isDark ? 'text-[#4da6ff]' : 'text-zinc-800'
+                  }`}
                 >
                   <FileText size={14} />
                   <span>View Smart Invoice</span>
                 </button>
-                <span className="text-zinc-300 dark:text-zinc-700">•</span>
+                <span className={isDark ? 'text-zinc-700' : 'text-zinc-300'}>•</span>
                 <button
                   type="button"
                   onClick={handleCloseModal}
-                  className="text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-white cursor-pointer"
+                  className={`min-h-[44px] px-2 text-xs font-medium cursor-pointer ${
+                    isDark ? 'text-zinc-400 hover:text-white' : 'text-zinc-600 hover:text-zinc-900'
+                  }`}
                 >
                   Continue Shopping
                 </button>
@@ -630,19 +736,27 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
           ) : (
             /* ================= FAST-TRACK GUEST + 1-CLICK GOOGLE FORM ================= */
             <form onSubmit={handleSubmitOrder} noValidate className="space-y-5">
-              {/* 1. Optional 1-Click Google Login Banner (Never blocks guest checkout) */}
-              <div className="p-3.5 sm:p-4 bg-[#FAEDEB]/75 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800 space-y-2.5">
+              {/* 1. Optional 1-Click Google Login Banner */}
+              <div
+                className={`p-3.5 sm:p-4 border space-y-2.5 ${
+                  isDark ? 'bg-zinc-900/70 border-zinc-800' : 'bg-[#FAEDEB]/75 border-zinc-200'
+                }`}
+              >
                 {loggedInUser?.email ? (
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-8 h-8 bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                      <div
+                        className={`w-8 h-8 bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0 ${
+                          isDark ? 'text-emerald-400' : 'text-emerald-700'
+                        }`}
+                      >
                         <UserCheck size={16} />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-zinc-900 dark:text-white truncate">
+                        <p className={`text-xs font-semibold truncate ${isDark ? 'text-white' : 'text-zinc-900'}`}>
                           Signed in as {loggedInUser.name || loggedInUser.email}
                         </p>
-                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                        <p className={`text-[11px] truncate ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                           {loggedInUser.email} · Order saved to your history
                         </p>
                       </div>
@@ -651,10 +765,10 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
                 ) : (
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="space-y-0.5">
-                      <p className="text-xs font-semibold text-zinc-900 dark:text-white">
+                      <p className={`text-xs font-semibold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
                         No account needed — checkout in 30 seconds
                       </p>
-                      <p className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                      <p className={`text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                         Returning customer? Auto-fill your details &amp; sync order history.
                       </p>
                     </div>
@@ -662,7 +776,11 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
                       type="button"
                       onClick={handleOneClickGoogle}
                       disabled={isGoogleLoading}
-                      className="min-h-[42px] px-4 py-2 bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 hover:border-zinc-900 dark:hover:border-white text-zinc-900 dark:text-white text-xs font-semibold flex items-center justify-center gap-2 shrink-0 transition-colors cursor-pointer disabled:opacity-60"
+                      className={`min-h-[44px] px-4 py-2 border text-xs font-semibold flex items-center justify-center gap-2 shrink-0 transition-colors cursor-pointer disabled:opacity-60 ${
+                        isDark
+                          ? 'bg-zinc-950 border-zinc-700 hover:border-white text-white'
+                          : 'bg-white border-zinc-300 hover:border-zinc-900 text-zinc-900'
+                      }`}
                     >
                       {isGoogleLoading ? (
                         <Loader2 size={15} className="animate-spin" />
@@ -680,7 +798,7 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
                 )}
 
                 {isInAppBrowser() && !loggedInUser?.email && (
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  <p className={`text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                     Browsing inside Facebook/Instagram/WhatsApp? Guest Checkout below is the fastest 1-step way to order.
                   </p>
                 )}
@@ -688,7 +806,11 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
                 {authBannerError && (
                   <div
                     role="alert"
-                    className="p-3 bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/30 text-amber-900 dark:text-amber-300 text-xs flex items-start justify-between gap-2"
+                    className={`p-3 border text-xs flex items-start justify-between gap-2 ${
+                      isDark
+                        ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                        : 'bg-amber-50 border-amber-300 text-amber-900'
+                    }`}
                   >
                     <div className="flex items-start gap-2">
                       <AlertTriangle size={15} className="shrink-0 mt-0.5" />
@@ -700,25 +822,34 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setAuthBannerError(null)}
-                      aria-label="Dismiss alert"
-                      className="shrink-0 text-amber-700 dark:text-amber-300 hover:opacity-75 font-bold leading-none px-1 cursor-pointer"
+                      aria-label="Close"
+                      className={`shrink-0 min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center font-bold cursor-pointer ${
+                        isDark ? 'text-amber-300 hover:text-white' : 'text-amber-800 hover:text-black'
+                      }`}
                     >
-                      ×
+                      <X size={16} />
                     </button>
                   </div>
                 )}
               </div>
 
-              {/* 2. Essential Delivery Details (Name, BD Phone 01XXXXXXXXX, Address) */}
+              {/* 2. Essential Delivery Details */}
               <div className="space-y-4">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
-                  <MapPin size={14} className="text-zinc-900 dark:text-[#0055ff]" />
+                <div
+                  className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wider ${
+                    isDark ? 'text-zinc-200' : 'text-zinc-800'
+                  }`}
+                >
+                  <MapPin size={14} className={isDark ? 'text-[#4da6ff]' : 'text-zinc-900'} />
                   <span>1. Delivery Information</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div className="space-y-1.5">
-                    <label htmlFor="ft-checkout-name" className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                    <label
+                      htmlFor="ft-checkout-name"
+                      className={`text-xs font-medium ${isDark ? 'text-zinc-200' : 'text-zinc-700'}`}
+                    >
                       Full Name <span className="text-rose-500">*</span>
                     </label>
                     <input
@@ -730,64 +861,94 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
                         setName(e.target.value);
                         if (fieldErrors.name) setFieldErrors((p) => ({ ...p, name: '' }));
                       }}
+                      onBlur={() => {
+                        if (name.trim()) validateSingleField('name');
+                      }}
+                      aria-invalid={Boolean(fieldErrors.name)}
+                      aria-describedby={fieldErrors.name ? 'ft-checkout-name-error' : undefined}
                       placeholder="e.g. Rafiqul Islam"
-                      className={`w-full min-h-[46px] px-3.5 py-2.5 text-base sm:text-sm bg-zinc-50 dark:bg-zinc-900 border outline-none transition-colors ${
-                        fieldErrors.name
-                          ? 'border-rose-500'
-                          : 'border-zinc-300 dark:border-zinc-700 focus:border-zinc-900 dark:focus:border-[#0055ff]'
-                      }`}
+                      className={`w-full min-h-[46px] px-3.5 py-2.5 text-base sm:text-sm border outline-none transition-colors ${inputSurfaceClass(
+                        Boolean(fieldErrors.name)
+                      )}`}
                     />
                     {fieldErrors.name && (
-                      <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400">{fieldErrors.name}</p>
+                      <p
+                        id="ft-checkout-name-error"
+                        role="alert"
+                        className={`text-[11px] font-medium ${isDark ? 'text-rose-400' : 'text-rose-600'}`}
+                      >
+                        {fieldErrors.name}
+                      </p>
                     )}
                   </div>
 
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <label htmlFor="ft-checkout-phone" className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="ft-checkout-phone"
+                        className={`text-xs font-medium ${isDark ? 'text-zinc-200' : 'text-zinc-700'}`}
+                      >
                         BD Phone Number <span className="text-rose-500">*</span>
                       </label>
                       {phoneValid && (
-                        <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                        <span
+                          className={`text-[11px] font-semibold flex items-center gap-1 ${
+                            isDark ? 'text-emerald-400' : 'text-emerald-700'
+                          }`}
+                        >
                           <Check size={12} /> Valid BD
                         </span>
                       )}
                     </div>
-                    <div className="relative">
-                      <input
-                        id="ft-checkout-phone"
-                        type="tel"
-                        inputMode="numeric"
-                        autoComplete="tel"
-                        maxLength={14}
-                        value={phone}
-                        onChange={(e) => {
-                          const normalized = normalizeBdPhone(e.target.value);
-                          setPhone(normalized);
-                          if (fieldErrors.phone) {
-                            setFieldErrors((p) => ({ ...p, phone: getBdPhoneValidationError(normalized) }));
-                          }
-                        }}
-                        placeholder="017XXXXXXXX"
-                        className={`w-full min-h-[46px] px-3.5 py-2.5 font-mono text-base sm:text-sm bg-zinc-50 dark:bg-zinc-900 border outline-none transition-colors ${
-                          fieldErrors.phone
-                            ? 'border-rose-500'
-                            : phoneValid
-                              ? 'border-emerald-500'
-                              : 'border-zinc-300 dark:border-zinc-700 focus:border-zinc-900 dark:focus:border-[#0055ff]'
-                        }`}
-                      />
-                    </div>
+                    <input
+                      id="ft-checkout-phone"
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel"
+                      maxLength={14}
+                      value={phone}
+                      onChange={(e) => {
+                        const normalized = normalizeBdPhone(e.target.value);
+                        setPhone(normalized);
+                        if (fieldErrors.phone) {
+                          setFieldErrors((p) => ({ ...p, phone: getBdPhoneValidationError(normalized) }));
+                        }
+                      }}
+                      onBlur={() => {
+                        if (phone.trim()) validateSingleField('phone');
+                      }}
+                      aria-invalid={Boolean(fieldErrors.phone)}
+                      aria-describedby={fieldErrors.phone ? 'ft-checkout-phone-error' : 'ft-checkout-phone-hint'}
+                      placeholder="017XXXXXXXX"
+                      className={`w-full min-h-[46px] px-3.5 py-2.5 font-mono text-base sm:text-sm border outline-none transition-colors ${inputSurfaceClass(
+                        Boolean(fieldErrors.phone),
+                        phoneValid
+                      )}`}
+                    />
                     {fieldErrors.phone ? (
-                      <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400">{fieldErrors.phone}</p>
+                      <p
+                        id="ft-checkout-phone-error"
+                        role="alert"
+                        className={`text-[11px] font-medium ${isDark ? 'text-rose-400' : 'text-rose-600'}`}
+                      >
+                        {fieldErrors.phone}
+                      </p>
                     ) : (
-                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Format: 01XXXXXXXXX (11 digits)</p>
+                      <p
+                        id="ft-checkout-phone-hint"
+                        className={`text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}
+                      >
+                        Format: 01XXXXXXXXX (11 digits)
+                      </p>
                     )}
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="ft-checkout-address" className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label
+                    htmlFor="ft-checkout-address"
+                    className={`text-xs font-medium ${isDark ? 'text-zinc-200' : 'text-zinc-700'}`}
+                  >
                     Delivery Address <span className="text-rose-500">*</span>
                   </label>
                   <textarea
@@ -799,27 +960,41 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
                       setAddress(e.target.value);
                       if (fieldErrors.address) setFieldErrors((p) => ({ ...p, address: '' }));
                     }}
+                    onBlur={() => {
+                      if (address.trim()) validateSingleField('address');
+                    }}
+                    aria-invalid={Boolean(fieldErrors.address)}
+                    aria-describedby={fieldErrors.address ? 'ft-checkout-address-error' : undefined}
                     placeholder="House / Road / Area / Thana / District"
-                    className={`w-full px-3.5 py-2.5 text-base sm:text-sm bg-zinc-50 dark:bg-zinc-900 border outline-none transition-colors ${
-                      fieldErrors.address
-                        ? 'border-rose-500'
-                        : 'border-zinc-300 dark:border-zinc-700 focus:border-zinc-900 dark:focus:border-[#0055ff]'
-                    }`}
+                    className={`w-full px-3.5 py-2.5 text-base sm:text-sm border outline-none transition-colors ${inputSurfaceClass(
+                      Boolean(fieldErrors.address)
+                    )}`}
                   />
                   {fieldErrors.address && (
-                    <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400">{fieldErrors.address}</p>
+                    <p
+                      id="ft-checkout-address-error"
+                      role="alert"
+                      className={`text-[11px] font-medium ${isDark ? 'text-rose-400' : 'text-rose-600'}`}
+                    >
+                      {fieldErrors.address}
+                    </p>
                   )}
                 </div>
 
                 {/* Delivery Zone 1-Tap Toggle */}
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-2 gap-2.5" role="group" aria-label="Delivery zone">
                   <button
                     type="button"
+                    aria-pressed={deliveryZone === 'DHAKA'}
                     onClick={() => setDeliveryZone('DHAKA')}
                     className={`min-h-[44px] px-3 py-2 border text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer ${
                       deliveryZone === 'DHAKA'
-                        ? 'border-zinc-900 dark:border-[#0055ff] bg-zinc-900 text-white dark:bg-[#0055ff]'
-                        : 'border-zinc-300 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300'
+                        ? isDark
+                          ? 'border-[#0055ff] bg-[#0055ff] text-white'
+                          : 'border-zinc-900 bg-zinc-900 text-white'
+                        : isDark
+                        ? 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-600'
+                        : 'border-zinc-300 bg-zinc-50 text-zinc-700 hover:border-zinc-600'
                     }`}
                   >
                     <span>Inside Dhaka</span>
@@ -831,11 +1006,16 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
                   </button>
                   <button
                     type="button"
+                    aria-pressed={deliveryZone === 'OUTSIDE_DHAKA'}
                     onClick={() => setDeliveryZone('OUTSIDE_DHAKA')}
                     className={`min-h-[44px] px-3 py-2 border text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer ${
                       deliveryZone === 'OUTSIDE_DHAKA'
-                        ? 'border-zinc-900 dark:border-[#0055ff] bg-zinc-900 text-white dark:bg-[#0055ff]'
-                        : 'border-zinc-300 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300'
+                        ? isDark
+                          ? 'border-[#0055ff] bg-[#0055ff] text-white'
+                          : 'border-zinc-900 bg-zinc-900 text-white'
+                        : isDark
+                        ? 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-600'
+                        : 'border-zinc-300 bg-zinc-50 text-zinc-700 hover:border-zinc-600'
                     }`}
                   >
                     <span>Outside Dhaka</span>
@@ -849,24 +1029,33 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
               </div>
 
               {/* 3. Payment Method & Advance Transaction ID */}
-              <div className="space-y-3.5 pt-2 border-t border-zinc-200 dark:border-zinc-800">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
-                  <CreditCard size={14} className="text-zinc-900 dark:text-[#0055ff]" />
+              <div className={`space-y-3.5 pt-4 border-t ${isDark ? 'border-zinc-800' : 'border-zinc-200'}`}>
+                <div
+                  className={`flex items-center gap-2 text-xs font-bold uppercase tracking-wider ${
+                    isDark ? 'text-zinc-200' : 'text-zinc-800'
+                  }`}
+                >
+                  <CreditCard size={14} className={isDark ? 'text-[#4da6ff]' : 'text-zinc-900'} />
                   <span>2. Payment &amp; Advance Verification</span>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="group" aria-label="Payment method">
                   {(['bKash', 'Nagad', 'Rocket', 'COD'] as PaymentMethodType[]).map((method) => {
                     const active = paymentMethod === method;
                     return (
                       <button
                         key={method}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => setPaymentMethod(method)}
                         className={`min-h-[44px] px-3 py-2 border text-xs font-bold transition-colors cursor-pointer ${
                           active
-                            ? 'border-zinc-900 dark:border-[#0055ff] bg-zinc-900 text-white dark:bg-[#0055ff]'
-                            : 'border-zinc-300 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:border-zinc-500'
+                            ? isDark
+                              ? 'border-[#0055ff] bg-[#0055ff] text-white'
+                              : 'border-zinc-900 bg-zinc-900 text-white'
+                            : isDark
+                            ? 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-600'
+                            : 'border-zinc-300 bg-zinc-50 text-zinc-800 hover:border-zinc-600'
                         }`}
                       >
                         {method === 'COD' ? 'COD (৳150 Adv)' : method}
@@ -876,31 +1065,43 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
                 </div>
 
                 {/* Clear Merchant Number + Copy Card */}
-                <div className="p-4 bg-zinc-50 dark:bg-zinc-900/80 border border-zinc-200 dark:border-zinc-800 space-y-2.5 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                <div
+                  className={`p-4 border space-y-2.5 text-xs ${
+                    isDark ? 'bg-zinc-900/80 border-zinc-800' : 'bg-zinc-50 border-zinc-200'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
                     <div className="space-y-0.5">
-                      <p className="text-zinc-700 dark:text-zinc-200 font-medium">
+                      <p className={`font-medium ${isDark ? 'text-zinc-200' : 'text-zinc-800'}`}>
                         Send{' '}
-                        <strong className="text-zinc-900 dark:text-white font-mono tabular-nums">
+                        <strong className={`font-mono tabular-nums ${isDark ? 'text-white' : 'text-zinc-950'}`}>
                           ৳{advanceAmount.toLocaleString()}
                         </strong>{' '}
                         via {paymentMethod === 'COD' ? 'bKash (Delivery Advance)' : `${paymentMethod} Send Money`}
                       </p>
-                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      <p className={`text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                         Copy the merchant number below, complete Send Money, then enter your TrxID.
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={handleCopyMerchant}
-                      className="min-h-[40px] inline-flex items-center gap-2 px-3 py-1.5 bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 font-mono font-bold text-zinc-900 dark:text-white hover:border-zinc-900 dark:hover:border-[#0055ff] transition-colors cursor-pointer"
+                      className={`min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 border font-mono font-bold transition-colors cursor-pointer ${
+                        isDark
+                          ? 'bg-zinc-950 border-zinc-700 text-white hover:border-[#4da6ff]'
+                          : 'bg-white border-zinc-300 text-zinc-900 hover:border-zinc-900'
+                      }`}
                     >
                       <Smartphone size={13} />
                       <span>{merchantNumber}</span>
-                      <span className="text-[11px] font-sans font-semibold text-zinc-600 dark:text-zinc-300 border-l border-zinc-200 dark:border-zinc-800 pl-2 flex items-center gap-1">
+                      <span
+                        className={`text-[11px] font-sans font-semibold border-l pl-2 flex items-center gap-1 ${
+                          isDark ? 'text-zinc-300 border-zinc-800' : 'text-zinc-700 border-zinc-200'
+                        }`}
+                      >
                         {copiedMerchant ? (
                           <>
-                            <Check size={12} className="text-emerald-600" />
+                            <Check size={12} className="text-emerald-500" />
                             <span>Copied</span>
                           </>
                         ) : (
@@ -916,7 +1117,10 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
 
                 {/* Transaction ID Input */}
                 <div className="space-y-1.5">
-                  <label htmlFor="ft-checkout-trxId" className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  <label
+                    htmlFor="ft-checkout-trxId"
+                    className={`text-xs font-medium ${isDark ? 'text-zinc-200' : 'text-zinc-700'}`}
+                  >
                     Payment / Advance Transaction ID (TrxID) <span className="text-rose-500">*</span>
                   </label>
                   <input
@@ -927,42 +1131,63 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
                       setTrxId(e.target.value.toUpperCase());
                       if (fieldErrors.trxId) setFieldErrors((p) => ({ ...p, trxId: '' }));
                     }}
+                    onBlur={() => {
+                      if (trxId.trim()) validateSingleField('trxId');
+                    }}
+                    aria-invalid={Boolean(fieldErrors.trxId)}
+                    aria-describedby={fieldErrors.trxId ? 'ft-checkout-trxId-error' : undefined}
                     placeholder="e.g. BHG74X9K2P"
-                    className={`w-full min-h-[46px] px-3.5 py-2.5 font-mono uppercase text-base sm:text-sm bg-zinc-50 dark:bg-zinc-900 border outline-none transition-colors ${
-                      fieldErrors.trxId
-                        ? 'border-rose-500'
-                        : 'border-zinc-300 dark:border-zinc-700 focus:border-zinc-900 dark:focus:border-[#0055ff]'
-                    }`}
+                    className={`w-full min-h-[46px] px-3.5 py-2.5 font-mono uppercase text-base sm:text-sm border outline-none transition-colors ${inputSurfaceClass(
+                      Boolean(fieldErrors.trxId)
+                    )}`}
                   />
                   {fieldErrors.trxId && (
-                    <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400">{fieldErrors.trxId}</p>
+                    <p
+                      id="ft-checkout-trxId-error"
+                      role="alert"
+                      className={`text-[11px] font-medium ${isDark ? 'text-rose-400' : 'text-rose-600'}`}
+                    >
+                      {fieldErrors.trxId}
+                    </p>
                   )}
                 </div>
               </div>
 
               {/* 3.5 Direct Promo Code / Coupon Box */}
-              <div className="p-4 border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 space-y-2">
+              <div
+                className={`p-4 border space-y-2 ${
+                  isDark ? 'border-zinc-800 bg-zinc-950/60' : 'border-zinc-200 bg-zinc-50/70'
+                }`}
+              >
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor="ft-checkout-promo"
-                    className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 flex items-center gap-1.5"
+                    className={`text-xs font-semibold flex items-center gap-1.5 ${
+                      isDark ? 'text-zinc-200' : 'text-zinc-800'
+                    }`}
                   >
                     <Tag size={13} />
                     <span>Promo Code / Coupon</span>
                   </label>
-                  <span className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
+                  <span className={`text-[11px] font-mono ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                     Try: STREET10
                   </span>
                 </div>
                 {appliedDiscount ? (
-                  <div className="flex items-center justify-between px-3 py-2 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-300 dark:border-emerald-500/30 text-xs text-emerald-700 dark:text-emerald-400">
+                  <div
+                    className={`flex items-center justify-between px-3 py-2 border text-xs ${
+                      isDark
+                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                        : 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                    }`}
+                  >
                     <span className="font-mono font-bold">
                       {appliedDiscount.code} applied (-৳{discountAmount.toLocaleString()})
                     </span>
                     <button
                       type="button"
                       onClick={() => setAppliedDiscount(null)}
-                      className="text-[11px] font-semibold underline cursor-pointer"
+                      className="min-h-[36px] px-2 text-[11px] font-semibold underline cursor-pointer"
                     >
                       Remove
                     </button>
@@ -977,84 +1202,153 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
                         setDiscountInput(e.target.value.toUpperCase());
                         if (discountError) setDiscountError('');
                       }}
+                      aria-invalid={Boolean(discountError)}
+                      aria-describedby={discountError ? 'ft-checkout-promo-error' : undefined}
                       placeholder="Enter promo code (e.g. STREET10)"
-                      className="flex-1 min-h-[42px] px-3 py-2 text-xs font-mono uppercase bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white outline-none focus:border-zinc-900 dark:focus:border-white"
+                      className={`flex-1 min-w-0 min-h-[44px] px-3 py-2 text-base sm:text-xs font-mono uppercase border outline-none ${
+                        discountError
+                          ? 'border-rose-500'
+                          : isDark
+                          ? 'bg-zinc-900 border-zinc-700 text-white focus:border-white placeholder-zinc-500'
+                          : 'bg-white border-zinc-300 text-zinc-900 focus:border-zinc-900 placeholder-zinc-500'
+                      }`}
                     />
                     <button
                       type="button"
-                      disabled={isApplyingPromo}
+                      disabled={isApplyingPromo || !discountInput.trim()}
                       onClick={handleApplyPromo}
-                      className="px-4 min-h-[42px] bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold uppercase tracking-wider hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
+                      className={`px-4 min-h-[44px] text-xs font-semibold uppercase tracking-wider transition-colors disabled:opacity-45 disabled:cursor-not-allowed inline-flex items-center gap-1.5 cursor-pointer shrink-0 ${
+                        isDark
+                          ? 'bg-white text-zinc-900 hover:bg-zinc-200'
+                          : 'bg-zinc-900 text-white hover:bg-zinc-800'
+                      }`}
                     >
                       {isApplyingPromo && <Loader2 size={13} className="animate-spin" />}
-                      Apply
+                      <span>Apply</span>
                     </button>
                   </div>
                 )}
-                {discountError && <p className="text-[11px] text-rose-500">{discountError}</p>}
+                {discountError && (
+                  <p
+                    id="ft-checkout-promo-error"
+                    role="alert"
+                    className={`text-[11px] font-medium ${isDark ? 'text-rose-400' : 'text-rose-600'}`}
+                  >
+                    {discountError}
+                  </p>
+                )}
               </div>
 
-              {/* 4. Optional Extras Accordion (Email, Screenshot, Notes) */}
-              <div className="border border-zinc-200 dark:border-zinc-800">
+              {/* 4. Optional Extras Accordion */}
+              <div className={`border ${isDark ? 'border-zinc-800' : 'border-zinc-200'}`}>
                 <button
                   type="button"
+                  aria-expanded={showOptionalExtras}
                   onClick={() => setShowOptionalExtras((prev) => !prev)}
-                  className="w-full px-4 py-3 flex items-center justify-between text-xs font-semibold text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors cursor-pointer"
+                  className={`w-full min-h-[46px] px-4 py-3 flex items-center justify-between gap-2 text-xs font-semibold transition-colors cursor-pointer text-left ${
+                    isDark ? 'text-zinc-300 hover:text-white' : 'text-zinc-700 hover:text-zinc-950'
+                  }`}
                 >
-                  <span className="flex items-center gap-2">
-                    <FileText size={13} />
-                    <span>Receipt email, payment screenshot, or delivery notes (optional)</span>
+                  <span className="flex items-center gap-2 min-w-0">
+                    <FileText size={13} className="shrink-0" />
+                    <span className="truncate">Receipt email, payment screenshot, or delivery notes (optional)</span>
                   </span>
-                  {showOptionalExtras ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                  {showOptionalExtras ? <ChevronUp size={15} className="shrink-0" /> : <ChevronDown size={15} className="shrink-0" />}
                 </button>
 
                 {showOptionalExtras && (
-                  <div className="px-4 pb-4 pt-2 border-t border-zinc-200 dark:border-zinc-800 space-y-3.5 bg-zinc-50/50 dark:bg-zinc-950/50">
-
+                  <div
+                    className={`px-4 pb-4 pt-3 border-t space-y-3.5 ${
+                      isDark ? 'border-zinc-800 bg-zinc-950/50' : 'border-zinc-200 bg-zinc-50/50'
+                    }`}
+                  >
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1">
-                        <label htmlFor="ft-checkout-email" className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                        <label
+                          htmlFor="ft-checkout-email"
+                          className={`text-xs font-medium ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}
+                        >
                           Email (for digital receipt)
                         </label>
                         <input
                           id="ft-checkout-email"
                           type="email"
+                          inputMode="email"
+                          autoComplete="email"
                           value={email}
-                          onChange={(e) => setEmail(e.target.value)}
+                          onChange={(e) => {
+                            setEmail(e.target.value);
+                            if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: '' }));
+                          }}
+                          onBlur={() => validateSingleField('email')}
+                          aria-invalid={Boolean(fieldErrors.email)}
+                          aria-describedby={fieldErrors.email ? 'ft-checkout-email-error' : undefined}
                           placeholder="optional@email.com"
-                          className="w-full min-h-[42px] px-3 py-2 text-xs bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 outline-none"
+                          className={`w-full min-h-[44px] px-3 py-2 text-base sm:text-xs border outline-none ${
+                            fieldErrors.email
+                              ? 'border-rose-500'
+                              : isDark
+                              ? 'bg-zinc-900 border-zinc-700 text-white placeholder-zinc-500 focus:border-[#0055ff]'
+                              : 'bg-white border-zinc-300 text-zinc-900 placeholder-zinc-500 focus:border-zinc-900'
+                          }`}
                         />
-                        {fieldErrors.email && <p className="text-[11px] text-rose-500">{fieldErrors.email}</p>}
+                        {fieldErrors.email && (
+                          <p
+                            id="ft-checkout-email-error"
+                            role="alert"
+                            className={`text-[11px] font-medium ${isDark ? 'text-rose-400' : 'text-rose-600'}`}
+                          >
+                            {fieldErrors.email}
+                          </p>
+                        )}
                       </div>
 
                       <div className="space-y-1">
-                        <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                        <label
+                          htmlFor="ft-checkout-sender"
+                          className={`text-xs font-medium ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}
+                        >
                           Sender Number (if different)
                         </label>
                         <input
+                          id="ft-checkout-sender"
                           type="tel"
                           inputMode="numeric"
                           value={senderNumber}
                           onChange={(e) => setSenderNumber(normalizeBdPhone(e.target.value))}
                           placeholder="Defaults to your phone"
-                          className="w-full min-h-[42px] px-3 py-2 font-mono text-xs bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 outline-none"
+                          className={`w-full min-h-[44px] px-3 py-2 font-mono text-base sm:text-xs border outline-none ${
+                            isDark
+                              ? 'bg-zinc-900 border-zinc-700 text-white placeholder-zinc-500 focus:border-[#0055ff]'
+                              : 'bg-white border-zinc-300 text-zinc-900 placeholder-zinc-500 focus:border-zinc-900'
+                          }`}
                         />
                       </div>
                     </div>
 
                     {/* Screenshot Upload */}
                     <div className="space-y-1">
-                      <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                      <label
+                        htmlFor="ft-checkout-screenshot"
+                        className={`text-xs font-medium ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}
+                      >
                         Payment Screenshot (Optional)
                       </label>
                       <div className="relative">
                         <input
+                          id="ft-checkout-screenshot"
                           type="file"
                           accept="image/png,image/jpeg,image/webp"
                           onChange={handleScreenshotUpload}
                           className="absolute inset-0 opacity-0 cursor-pointer z-10"
                         />
-                        <div className="min-h-[42px] px-3 py-2 bg-white dark:bg-zinc-900 border border-dashed border-zinc-300 dark:border-zinc-700 text-xs text-zinc-600 dark:text-zinc-400 flex items-center justify-between">
+                        <div
+                          className={`min-h-[44px] px-3 py-2 border border-dashed text-xs flex items-center justify-between ${
+                            isDark
+                              ? 'bg-zinc-900 border-zinc-700 text-zinc-300'
+                              : 'bg-white border-zinc-300 text-zinc-700'
+                          }`}
+                        >
                           <span className="truncate">
                             {isUploadingScreenshot
                               ? 'Uploading screenshot...'
@@ -1062,21 +1356,29 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
                                 ? 'Screenshot attached ✓ (tap to change)'
                                 : 'Tap to attach bKash/Nagad screenshot'}
                           </span>
-                          <Upload size={14} />
+                          <Upload size={14} className="shrink-0" />
                         </div>
                       </div>
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                      <label
+                        htmlFor="ft-checkout-notes"
+                        className={`text-xs font-medium ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}
+                      >
                         Delivery Note
                       </label>
                       <input
+                        id="ft-checkout-notes"
                         type="text"
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
                         placeholder="e.g. Call before arriving"
-                        className="w-full min-h-[42px] px-3 py-2 text-xs bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 outline-none"
+                        className={`w-full min-h-[44px] px-3 py-2 text-base sm:text-xs border outline-none ${
+                          isDark
+                            ? 'bg-zinc-900 border-zinc-700 text-white placeholder-zinc-500 focus:border-[#0055ff]'
+                            : 'bg-white border-zinc-300 text-zinc-900 placeholder-zinc-500 focus:border-zinc-900'
+                        }`}
                       />
                     </div>
                   </div>
@@ -1084,12 +1386,16 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
               </div>
 
               {/* 5. Compact Order Summary */}
-              <div className="p-4 bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 space-y-2 text-xs">
+              <div
+                className={`p-4 border space-y-2 text-xs ${
+                  isDark ? 'bg-zinc-900/60 border-zinc-800' : 'bg-zinc-50 border-zinc-200'
+                }`}
+              >
                 <div className="space-y-1 max-h-24 overflow-y-auto pr-1">
                   {cart.map((item) => (
                     <div
                       key={`${item.id}-${item.selectedSize}-${item.selectedColor}`}
-                      className="flex justify-between text-zinc-600 dark:text-zinc-300"
+                      className={`flex justify-between ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}
                     >
                       <span className="truncate pr-3">
                         {item.quantity}x {item.name} ({item.selectedSize})
@@ -1101,30 +1407,51 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
                   ))}
                 </div>
 
-                <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800 space-y-1">
-                  <div className="flex justify-between text-zinc-500 dark:text-zinc-400">
+                <div className={`pt-2 border-t space-y-1 ${isDark ? 'border-zinc-800' : 'border-zinc-200'}`}>
+                  <div className={`flex justify-between ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                     <span>Shipping ({deliveryZone === 'DHAKA' ? 'Inside Dhaka' : 'Outside Dhaka'})</span>
                     <span className="font-mono">{shippingCost === 0 ? 'FREE' : `৳${shippingCost}`}</span>
                   </div>
                   {discountAmount > 0 && (
-                    <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+                    <div className={`flex justify-between ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
                       <span>Discount ({appliedDiscount?.code})</span>
                       <span className="font-mono">-৳{discountAmount.toLocaleString()}</span>
                     </div>
                   )}
-                  <div className="flex justify-between items-baseline pt-1 text-sm font-bold text-zinc-900 dark:text-white">
+                  <div
+                    className={`flex justify-between items-baseline pt-1 text-sm font-bold ${
+                      isDark ? 'text-white' : 'text-zinc-900'
+                    }`}
+                  >
                     <span>Total Payable</span>
                     <span className="font-mono text-lg">৳{cartTotal.toLocaleString()}</span>
                   </div>
-                  <div className="flex justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
-                    <span>Advance now: <strong className="text-emerald-600 dark:text-emerald-400 font-mono">৳{advanceAmount.toLocaleString()}</strong></span>
-                    <span>Due on delivery: <strong className="font-mono text-zinc-900 dark:text-white">৳{dueOnDelivery.toLocaleString()}</strong></span>
+                  <div className={`flex flex-wrap justify-between gap-2 text-[11px] ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                    <span>
+                      Advance now:{' '}
+                      <strong className={`font-mono ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                        ৳{advanceAmount.toLocaleString()}
+                      </strong>
+                    </span>
+                    <span>
+                      Due on delivery:{' '}
+                      <strong className={`font-mono ${isDark ? 'text-white' : 'text-zinc-900'}`}>
+                        ৳{dueOnDelivery.toLocaleString()}
+                      </strong>
+                    </span>
                   </div>
                 </div>
               </div>
 
               {submitError && (
-                <div className="p-3 bg-rose-50 dark:bg-rose-500/10 border border-rose-300 dark:border-rose-500/30 text-rose-700 dark:text-rose-400 text-xs font-medium flex items-center gap-2">
+                <div
+                  role="alert"
+                  className={`p-3 border text-xs font-medium flex items-center gap-2 ${
+                    isDark
+                      ? 'bg-rose-500/10 border-rose-500/30 text-rose-400'
+                      : 'bg-rose-50 border-rose-300 text-rose-700'
+                  }`}
+                >
                   <AlertTriangle size={15} className="shrink-0" />
                   <span>{submitError}</span>
                 </div>
@@ -1134,7 +1461,9 @@ export const FastTrackCheckoutModal: React.FC<FastTrackCheckoutModalProps> = ({
               <button
                 type="submit"
                 disabled={isSubmitting || cart.length === 0}
-                className="w-full min-h-[52px] py-3.5 bg-[#111111] dark:bg-[#0055ff] hover:bg-zinc-800 dark:hover:bg-[#0044cc] text-white text-xs sm:text-sm font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
+                className={`w-full min-h-[52px] py-3.5 text-white text-xs sm:text-sm font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer ${
+                  isDark ? 'bg-[#0055ff] hover:bg-[#0044cc]' : 'bg-[#111111] hover:bg-zinc-800'
+                }`}
               >
                 {isSubmitting ? (
                   <>

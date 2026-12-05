@@ -154,22 +154,16 @@ export const subscribeToCustomerOrderStatusChanges = (
 ): (() => void) => {
   const trimmedEmail = customerEmail.trim();
   const normalizedEmail = trimmedEmail.toLowerCase();
+  const currentUser = auth.currentUser;
+  const authEmail = (currentUser?.email || '').trim().toLowerCase();
 
-  if (!normalizedEmail) {
+  if (!normalizedEmail || !currentUser || currentUser.isAnonymous || !currentUser.emailVerified || authEmail !== normalizedEmail) {
     return () => {};
   }
 
-  const emailCandidates = Array.from(
-    new Set([
-      trimmedEmail,
-      normalizedEmail,
-      `${trimmedEmail.charAt(0).toUpperCase()}${trimmedEmail.slice(1).toLowerCase()}`,
-    ])
-  ).slice(0, 10);
-
   const q = query(
     collection(db, 'orders'),
-    where('customerEmail', 'in', emailCandidates)
+    where('customerEmail', '==', currentUser.email || trimmedEmail)
   );
 
   let isInitialSnapshot = true;
@@ -271,7 +265,16 @@ export const subscribeToCustomerOrderStatusChanges = (
         }
       });
     },
-    (error) => {
+    (error: any) => {
+      if (
+        error?.code === 'permission-denied' ||
+        error?.code === 'unavailable' ||
+        error?.code === 'cancelled' ||
+        error?.name === 'AbortError' ||
+        error?.message?.includes('offline')
+      ) {
+        return;
+      }
       try {
         handleFirestoreError(error, OperationType.LIST, 'orders');
       } catch (structuredError) {

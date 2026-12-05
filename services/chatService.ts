@@ -71,7 +71,13 @@ function handleFirestoreError(error: any, operationType: OperationType, path: st
 }
 
 let authPromise: Promise<any> | null = null;
-let anonymousAuthDisabled = false;
+let anonymousAuthDisabled = (() => {
+  try {
+    return typeof sessionStorage !== 'undefined' && sessionStorage.getItem('stx_anon_auth_disabled') === '1';
+  } catch {
+    return false;
+  }
+})();
 
 async function ensureAuth(retries = 2) {
   if (auth.currentUser) return auth.currentUser;
@@ -96,6 +102,13 @@ async function ensureAuth(retries = 2) {
           error?.code === 'auth/operation-not-allowed'
         ) {
           anonymousAuthDisabled = true;
+          try {
+            if (typeof sessionStorage !== 'undefined') {
+              sessionStorage.setItem('stx_anon_auth_disabled', '1');
+            }
+          } catch {
+            // Ignore restricted storage
+          }
         } else {
           console.warn("Chat auth fallback:", error?.code || error?.message);
         }
@@ -315,11 +328,15 @@ export const chatService = {
       });
     };
 
-    ensureAuth()
-      .then(setupSnapshot)
-      .catch(() => {
-        setupSnapshot();
-      });
+    if (safeSessionId.startsWith('guest_') || auth.currentUser) {
+      setupSnapshot();
+    } else {
+      ensureAuth()
+        .then(setupSnapshot)
+        .catch(() => {
+          setupSnapshot();
+        });
+    }
 
     return () => {
       isDisposed = true;
@@ -358,11 +375,15 @@ export const chatService = {
       });
     };
 
-    ensureAuth()
-      .then(setupSnapshot)
-      .catch(() => {
-        setupSnapshot();
-      });
+    if (safeSessionId.startsWith('guest_') || auth.currentUser) {
+      setupSnapshot();
+    } else {
+      ensureAuth()
+        .then(setupSnapshot)
+        .catch(() => {
+          setupSnapshot();
+        });
+    }
 
     return () => {
       isDisposed = true;

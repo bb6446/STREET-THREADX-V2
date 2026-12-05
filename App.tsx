@@ -8,6 +8,7 @@ import { MOCK_PRODUCTS, ACCENT_COLOR } from './constants';
 import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense, lazy } from 'react';
 import { useOrderStatusNotifications } from './hooks/useOrderStatusNotifications';
 import { useCustomerChat } from './hooks/useCustomerChat';
+import { useOverlayAccessibility } from './hooks/useOverlayAccessibility';
 const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
 const AdminDashboardApp = lazy(() => import('./src/components/admin/AdminDashboardApp'));
 const LiveEditorPanel = lazy(() => import('./components/LiveEditorPanel').then(m => ({ default: m.LiveEditorPanel })));
@@ -922,7 +923,7 @@ function AppContent() {
     }
     const unsubscribe = priceAlertService.subscribeToUserPriceAlerts(loggedInCustomerEmail, setUserPriceAlerts);
     return () => unsubscribe();
-  }, [loggedInCustomerEmail]);
+  }, [loggedInCustomerEmail, firebaseAuthUser?.uid]);
 
   useEffect(() => {
     if (!activeRestockEmail) {
@@ -931,7 +932,7 @@ function AppContent() {
     }
     const unsubscribe = restockAlertService.subscribeToUserRestockAlerts(activeRestockEmail, setUserRestockAlerts);
     return () => unsubscribe();
-  }, [activeRestockEmail]);
+  }, [activeRestockEmail, firebaseAuthUser?.uid]);
 
   const triggerAiStylistReply = useCallback(
     (
@@ -1254,6 +1255,44 @@ function AppContent() {
   const COMMENT_LIMIT = 500;
   const [expandedReviewImage, setExpandedReviewImage] = useState<string | null>(null);
 
+  const handleCloseProductModal = useCallback(() => {
+    setSelectedProduct(null);
+    setSelectedImageIndex(0);
+    setZoomStyle({});
+  }, []);
+
+  const handleCloseQuickView = useCallback(() => {
+    setQuickViewProduct(null);
+  }, []);
+
+  const handleCloseDiagnosticModal = useCallback(() => {
+    setShowDiagnosticModal(false);
+  }, []);
+
+  const handleCloseReviewImage = useCallback(() => {
+    setExpandedReviewImage(null);
+  }, []);
+
+  useOverlayAccessibility({
+    isOpen: Boolean(selectedProduct),
+    onClose: handleCloseProductModal,
+  });
+
+  useOverlayAccessibility({
+    isOpen: Boolean(quickViewProduct),
+    onClose: handleCloseQuickView,
+  });
+
+  useOverlayAccessibility({
+    isOpen: Boolean(showDiagnosticModal && diagnosticReport),
+    onClose: handleCloseDiagnosticModal,
+  });
+
+  useOverlayAccessibility({
+    isOpen: Boolean(expandedReviewImage),
+    onClose: handleCloseReviewImage,
+  });
+
   const [attachedImages, setAttachedImages] = useState<string[]>([]);
   const [isWebcamActive, setIsWebcamActive] = useState(false);
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
@@ -1387,7 +1426,7 @@ function AppContent() {
 
   useOrderStatusNotifications({
     customerEmail: loggedInCustomerEmail,
-    isEnabled: Boolean(loggedInCustomerEmail.trim()) && !adminUser,
+    isEnabled: Boolean(loggedInCustomerEmail.trim()) && Boolean(firebaseAuthUser && !firebaseAuthUser.isAnonymous) && !adminUser,
     isDark,
     onTrackOrder: (orderId: string) => {
       const cleanId = orderId.replace(/^#/, '').trim();
@@ -2606,7 +2645,11 @@ function AppContent() {
 
   return (
     <div 
-      className="min-h-screen flex flex-col selection:bg-zinc-900 selection:text-white dark:selection:bg-[#0055ff] dark:selection:text-white bg-white dark:bg-black text-zinc-900 dark:text-white transition-colors duration-200"
+      className={`min-h-screen overflow-x-clip flex flex-col transition-colors duration-200 ${
+        isDark
+          ? 'bg-black text-white selection:bg-[#0055ff] selection:text-white'
+          : 'bg-white text-zinc-900 selection:bg-zinc-900 selection:text-white'
+      }`}
       style={
         hasCustomDarkBg
           ? ({ backgroundColor: socialSettings.appearance?.middleColor } as React.CSSProperties)
@@ -2645,6 +2688,20 @@ function AppContent() {
           setView={setCurrentView} 
           toggleCart={() => setIsCartOpen(!isCartOpen)} 
           toggleSearch={() => setIsSearchOpen(!isSearchOpen)} 
+          openSearchWithQuery={(query?: string) => {
+            if (query !== undefined) {
+              setSearchQuery(query);
+            }
+            setIsSearchOpen(true);
+          }}
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+          products={products}
+          recentSearches={recentSearches}
+          addRecentSearch={addRecentSearch}
+          clearRecentSearch={clearRecentSearch}
+          clearAllRecentSearches={clearAllRecentSearches}
+          onSelectProduct={(product) => setSelectedProduct(product)}
           currentView={currentView} 
           onNavigate={handleStoreNavigate}
           activeFilter={shopFilter} 
@@ -2692,7 +2749,7 @@ function AppContent() {
         />
       )}
 
-      <main className={`flex-1 ${currentView === ViewState.ADMIN_DASHBOARD ? "" : "pb-20 md:pb-0"}`}>
+      <main className={`flex-1 ${currentView === ViewState.ADMIN_DASHBOARD ? "" : "pb-24 md:pb-0"}`}>
         {currentView === ViewState.STORE && (
           <StoreView 
             socialSettings={socialSettings}
@@ -3096,21 +3153,26 @@ function AppContent() {
 
       {/* Product Modal (Amazon-style Layout) */}
       {selectedProduct && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-0 md:p-6 lg:p-10">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => { setSelectedProduct(null); setSelectedImageIndex(0); setZoomStyle({}); }}></div>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={selectedProduct.name}
+          className="fixed inset-0 z-[100] flex items-center justify-center p-0 md:p-6 lg:p-10"
+        >
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={handleCloseProductModal}></div>
           <div className="relative w-full max-w-[1500px] h-[100dvh] md:h-auto md:max-h-[92dvh] bg-[#0A192F] text-gray-100 overflow-hidden flex flex-col md:rounded-xl shadow-2xl font-sans border border-[#1C3A6E]/30 pb-safe md:pb-0">
             
             {/* Header with close button */}
             <div className="flex justify-between items-center p-3 md:p-4 border-b border-[#1C3A6E] bg-[#071324] shrink-0">
               <div className="font-bold text-xl tracking-tighter uppercase text-white">STREET<span className="text-[#4da6ff]">THREADX</span></div>
-              <button type="button" onClick={() => { setSelectedProduct(null); setSelectedImageIndex(0); setZoomStyle({}); }} aria-label="Close product details" className="w-11 h-11 flex items-center justify-center text-gray-400 hover:text-white transition-colors rounded-full hover:bg-[#152B4E] cursor-pointer">
+              <button type="button" onClick={handleCloseProductModal} aria-label="Close" className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center text-gray-300 hover:text-white transition-colors rounded-full hover:bg-[#152B4E] cursor-pointer">
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
             </div>
 
-            <div className="flex flex-col overflow-y-auto no-scrollbar bg-[#0A192F] flex-1">
+            <div className="flex flex-col min-h-0 flex-1 overflow-y-auto overscroll-contain overflow-x-clip no-scrollbar bg-[#0A192F] pb-28 lg:pb-0">
               
               {/* TOP LAYOUT container for Amazon style columns */}
               <div className="flex flex-col lg:flex-row p-4 md:p-6 lg:p-8 gap-6 md:gap-10 w-full max-w-[1400px] mx-auto">
@@ -3371,10 +3433,10 @@ function AppContent() {
 
               {/* Right Column: Street ThreadX Editorial Buy Box */}
               <div className="w-full lg:w-[24%] mt-6 lg:mt-0">
-                <div className="lg:sticky lg:top-24 border border-zinc-200 dark:border-zinc-800 p-5 space-y-4 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-white">
+                <div className={`lg:sticky lg:top-24 border p-5 space-y-4 ${isDark ? 'border-zinc-800 bg-zinc-950 text-white' : 'border-zinc-200 bg-white text-zinc-900'}`}>
                   <div className="flex flex-col gap-1">
                     <div className="flex items-baseline gap-2.5 font-mono tabular-nums">
-                      <span className="text-3xl font-bold text-zinc-900 dark:text-white">
+                      <span className={`text-3xl font-bold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
                         ৳{selectedProduct.price.toLocaleString()}
                       </span>
                       {selectedProduct.originalPrice && selectedProduct.originalPrice > selectedProduct.price && (
@@ -3384,13 +3446,13 @@ function AppContent() {
                       )}
                     </div>
                     {selectedProduct.originalPrice && selectedProduct.originalPrice > selectedProduct.price && (
-                      <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                      <p className={`text-xs font-semibold tabular-nums ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
                         Save {Math.round(((selectedProduct.originalPrice - selectedProduct.price) / selectedProduct.originalPrice) * 100)}% (৳{(selectedProduct.originalPrice - selectedProduct.price).toLocaleString()} off)
                       </p>
                     )}
                   </div>
 
-                  <div className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed pt-2 border-t border-zinc-200 dark:border-zinc-800">
+                  <div className={`text-xs leading-relaxed pt-2 border-t ${isDark ? 'text-zinc-400 border-zinc-800' : 'text-zinc-600 border-zinc-200'}`}>
                     Inside Dhaka 24h express delivery · Nationwide courier with live tracking.
                   </div>
 
@@ -3399,23 +3461,25 @@ function AppContent() {
                       const maxStock = selectedProduct.variants && selectedSize ? (selectedProduct.variants.find(v => v.size === selectedSize && (selectedColor ? v.color === selectedColor : true))?.stock ?? selectedProduct.stock) : selectedProduct.stock;
                       return maxStock > 0
                         ? maxStock < 5
-                          ? <span className="text-amber-600 dark:text-amber-400">Only {maxStock} left in stock</span>
-                          : <span className="text-emerald-600 dark:text-emerald-400">In Stock · Ready to Ship</span>
-                        : <span className="text-rose-600 dark:text-rose-400">Out of Stock</span>;
+                          ? <span className={isDark ? 'text-amber-400' : 'text-amber-700'}>Only {maxStock} left in stock</span>
+                          : <span className={isDark ? 'text-emerald-400' : 'text-emerald-700'}>In Stock · Ready to Ship</span>
+                        : <span className={isDark ? 'text-rose-400' : 'text-rose-700'}>Out of Stock</span>;
                     })()}
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <label className={`text-xs font-semibold text-zinc-900 dark:text-zinc-100 border border-zinc-300 dark:border-zinc-700 flex items-center bg-zinc-50 dark:bg-zinc-900 relative w-full ${((selectedProduct.variants && selectedSize ? (selectedProduct.variants.find(v => v.size === selectedSize && (selectedColor ? v.color === selectedColor : true))?.stock ?? selectedProduct.stock) : selectedProduct.stock) === 0) ? 'opacity-50 pointer-events-none' : ''}`}>
-                      <span className="px-3 text-zinc-500 dark:text-zinc-400 py-2.5 border-r border-zinc-300 dark:border-zinc-700">Qty</span>
+                    <label htmlFor="product-modal-qty" className={`text-xs font-semibold border flex items-center relative w-full ${isDark ? 'text-zinc-100 border-zinc-700 bg-zinc-900' : 'text-zinc-900 border-zinc-300 bg-zinc-50'} ${((selectedProduct.variants && selectedSize ? (selectedProduct.variants.find(v => v.size === selectedSize && (selectedColor ? v.color === selectedColor : true))?.stock ?? selectedProduct.stock) : selectedProduct.stock) === 0) ? 'opacity-50 pointer-events-none' : ''}`}>
+                      <span className={`px-3 py-2.5 border-r ${isDark ? 'text-zinc-400 border-zinc-700' : 'text-zinc-600 border-zinc-300'}`}>Qty</span>
                       <select
+                        id="product-modal-qty"
+                        aria-label="Quantity"
                         value={selectedQuantity}
                         onChange={(e) => setSelectedQuantity(parseInt(e.target.value))}
-                        className="w-full pl-3 pr-8 py-2.5 bg-transparent outline-none text-sm font-mono cursor-pointer appearance-none text-zinc-900 dark:text-white"
+                        className={`w-full min-h-[44px] pl-3 pr-8 py-2.5 bg-transparent outline-none text-base sm:text-sm font-mono cursor-pointer appearance-none ${isDark ? 'text-white' : 'text-zinc-900'}`}
                         disabled={(selectedProduct.variants && selectedSize ? (selectedProduct.variants.find(v => v.size === selectedSize && (selectedColor ? v.color === selectedColor : true))?.stock ?? selectedProduct.stock) : selectedProduct.stock) === 0}
                       >
                         {Array.from({ length: Math.min(10, Math.max(1, (selectedProduct.variants && selectedSize ? (selectedProduct.variants.find(v => v.size === selectedSize && (selectedColor ? v.color === selectedColor : true))?.stock ?? selectedProduct.stock) : selectedProduct.stock))) }, (_, i) => i + 1).map(n => (
-                          <option key={n} value={n} className="bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white">{n}</option>
+                          <option key={n} value={n} className={isDark ? 'bg-zinc-900 text-white' : 'bg-white text-zinc-900'}>{n}</option>
                         ))}
                       </select>
                     </label>
@@ -3433,7 +3497,9 @@ function AppContent() {
                       className={`w-full min-h-[46px] py-3 text-xs font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                         addToCartState === 'success'
                           ? 'bg-emerald-600 text-white'
-                          : 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white border border-zinc-900 dark:border-zinc-600 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                          : isDark
+                          ? 'bg-zinc-900 text-white border border-zinc-600 hover:bg-zinc-800'
+                          : 'bg-white text-zinc-900 border border-zinc-900 hover:bg-zinc-100'
                       }`}
                     >
                       <ShoppingBag size={15} />
@@ -3455,7 +3521,9 @@ function AppContent() {
                         setIsCartOpen(false);
                         setIsCheckoutOpen(true);
                       }}
-                      className="w-full min-h-[46px] py-3 bg-zinc-900 dark:bg-[#0055ff] hover:bg-zinc-800 dark:hover:bg-[#0044cc] text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                      className={`w-full min-h-[46px] py-3 text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                        isDark ? 'bg-[#0055ff] hover:bg-[#0044cc]' : 'bg-zinc-900 hover:bg-zinc-800'
+                      }`}
                     >
                       Buy Now · Fast-Track
                     </button>
@@ -3482,8 +3550,8 @@ function AppContent() {
                           }
                           className={`w-full min-h-[44px] py-2.5 px-3 text-xs font-semibold transition-colors flex items-center justify-center gap-2 border cursor-pointer ${
                             matchingAlert
-                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
-                              : 'bg-zinc-900 dark:bg-[#0055ff] border-transparent text-white'
+                              ? (isDark ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-emerald-50 border-emerald-300 text-emerald-800')
+                              : (isDark ? 'bg-[#0055ff] border-transparent text-white' : 'bg-zinc-900 border-transparent text-white')
                           }`}
                         >
                           {matchingAlert ? <BellRing size={14} /> : <Bell size={14} />}
@@ -3497,22 +3565,27 @@ function AppContent() {
                     })()}
                   </div>
 
-                  <div className="text-xs text-zinc-500 dark:text-zinc-400 space-y-1.5 pt-3 border-t border-zinc-200 dark:border-zinc-800 text-left">
+                  <div className={`text-xs space-y-1.5 pt-3 border-t text-left ${isDark ? 'text-zinc-400 border-zinc-800' : 'text-zinc-600 border-zinc-200'}`}>
                     <div className="flex justify-between">
                       <span>Payment</span>
-                      <span className="text-zinc-900 dark:text-white font-medium">bKash · Nagad · Rocket · COD</span>
+                      <span className={`font-medium ${isDark ? 'text-white' : 'text-zinc-900'}`}>bKash · Nagad · Rocket · COD</span>
                     </div>
                     <div className="flex justify-between">
                       <span>Returns</span>
-                      <span className="text-zinc-900 dark:text-white font-medium">7-day size exchange</span>
+                      <span className={`font-medium ${isDark ? 'text-white' : 'text-zinc-900'}`}>7-day size exchange</span>
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800">
+                  <div className={`pt-2 border-t ${isDark ? 'border-zinc-800' : 'border-zinc-200'}`}>
                     <button
                       type="button"
                       onClick={() => toggleWishlist(selectedProduct)}
-                      className="w-full min-h-[42px] bg-zinc-50 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 hover:border-zinc-900 dark:hover:border-white text-zinc-800 dark:text-white text-xs font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                      aria-pressed={wishlist.some(p => p.id === selectedProduct.id)}
+                      className={`w-full min-h-[44px] border text-xs font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer ${
+                        isDark
+                          ? 'bg-zinc-900 border-zinc-700 hover:border-white text-white'
+                          : 'bg-zinc-50 border-zinc-300 hover:border-zinc-900 text-zinc-800'
+                      }`}
                     >
                       <Heart
                         size={14}
@@ -3525,12 +3598,14 @@ function AppContent() {
               </div>
 
               {/* Sticky Mobile Buy Bar (Compact height <= 15% mobile viewport) */}
-              <div className="lg:hidden fixed bottom-0 inset-x-0 z-[80] bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md border-t border-zinc-200 dark:border-zinc-800 px-3.5 py-2.5 pb-safe flex items-center justify-between gap-2.5 shadow-lg">
+              <div className={`lg:hidden fixed bottom-0 inset-x-0 z-[80] backdrop-blur-md border-t px-3.5 py-2.5 pb-safe flex items-center justify-between gap-2.5 shadow-lg ${
+                isDark ? 'bg-zinc-950/95 border-zinc-800' : 'bg-white/95 border-zinc-200'
+              }`}>
                 <div className="min-w-0">
-                  <div className="font-mono text-base font-bold tabular-nums text-zinc-900 dark:text-white leading-tight">
+                  <div className={`font-mono text-base font-bold tabular-nums leading-tight ${isDark ? 'text-white' : 'text-zinc-900'}`}>
                     ৳{selectedProduct.price.toLocaleString()}
                   </div>
-                  <div className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                  <div className={`text-[11px] truncate ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
                     Size {selectedSize || selectedProduct.sizes?.[0] || 'L'}
                   </div>
                 </div>
@@ -3543,7 +3618,9 @@ function AppContent() {
                       if (!selectedSize) setSelectedSize(resolvedSize);
                       addToCart(selectedProduct, resolvedSize, selectedColor || selectedProduct.colors?.[0], selectedQuantity, false);
                     }}
-                    className="min-h-[44px] px-3.5 border border-zinc-900 dark:border-zinc-600 text-zinc-900 dark:text-white text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-40"
+                    className={`min-h-[44px] px-3.5 border text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-40 ${
+                      isDark ? 'border-zinc-600 text-white' : 'border-zinc-900 text-zinc-900'
+                    }`}
                   >
                     Add to Cart
                   </button>
@@ -3559,7 +3636,9 @@ function AppContent() {
                       setIsCartOpen(false);
                       setIsCheckoutOpen(true);
                     }}
-                    className="min-h-[44px] px-4 bg-zinc-900 dark:bg-[#0055ff] text-white text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-40"
+                    className={`min-h-[44px] px-4 text-white text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-40 ${
+                      isDark ? 'bg-[#0055ff]' : 'bg-zinc-900'
+                    }`}
                   >
                     Buy Now
                   </button>
@@ -3576,14 +3655,15 @@ function AppContent() {
                     <h2 className="text-xl font-bold mb-2 text-white">Frequently Bought Together</h2>
                     <p className="text-xs text-gray-400 mb-6">Build your setup with matching tags & complementary styles</p>
                     
-                    <div className="flex flex-col lg:flex-row items-stretch gap-6 bg-[#061122]/55 border border-[#1C3A6E] p-6 rounded-[2rem]">
+                    <div className="flex flex-col lg:flex-row items-stretch gap-6 bg-[#061122]/55 border border-[#1C3A6E] p-4 sm:p-6 rounded-2xl sm:rounded-[2rem]">
                       {/* Products visual row */}
-                      <div className="flex-1 flex flex-wrap items-center gap-6">
+                      <div className="flex-1 flex flex-wrap items-center gap-4 sm:gap-6">
                         {/* 1. Base selected product */}
-                        <div className="flex items-center gap-4 min-w-[240px]">
-                          <label className="flex items-center cursor-pointer select-none">
+                        <div className="flex items-center gap-3 w-full sm:w-auto sm:min-w-[240px]">
+                          <label className="min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer select-none shrink-0">
                             <input 
                               type="checkbox"
+                              aria-label={`Include ${selectedProduct.name} in bundle`}
                               checked={!!fbtSelections[selectedProduct.id]}
                               onChange={() => {
                                 setFbtSelections(prev => ({
@@ -3591,13 +3671,13 @@ function AppContent() {
                                   [selectedProduct.id]: !prev[selectedProduct.id]
                                 }));
                               }}
-                              className="w-4 h-4 rounded border-[#1C3A6E] text-[#0055ff] focus:ring-[#0055ff] bg-[#0c192d] mr-3"
+                              className="w-4 h-4 rounded border-[#1C3A6E] text-[#0055ff] focus:ring-[#0055ff] bg-[#0c192d]"
                             />
                           </label>
                           <div className="w-16 h-16 bg-[#0a1628] border border-zinc-800 rounded-lg overflow-hidden p-1 flex-shrink-0">
                             <img src={selectedProduct.images?.[0]} alt={selectedProduct.name} className="w-full h-full object-contain" />
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <p className="text-xs font-black text-white line-clamp-1">{selectedProduct.name}</p>
                             <p className="text-xs text-[#4da6ff] font-bold">This item</p>
                             <p className="text-sm font-black text-emerald-400">৳{selectedProduct.price.toLocaleString()}</p>
@@ -3610,13 +3690,14 @@ function AppContent() {
                         {/* Plus sign */}
                         {frequentlyBoughtTogether.map((item) => (
                           <React.Fragment key={item.id}>
-                            <div className="text-zinc-500 font-light text-xl select-none">+</div>
+                            <div className="text-zinc-500 font-light text-xl select-none hidden sm:block">+</div>
                             
                             {/* Suggested Item */}
-                            <div className="flex items-center gap-4 min-w-[300px]">
-                              <label className="flex items-center cursor-pointer select-none">
+                            <div className="flex items-center gap-3 w-full sm:w-auto sm:min-w-[260px]">
+                              <label className="min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer select-none shrink-0">
                                 <input 
                                   type="checkbox"
+                                  aria-label={`Include ${item.name} in bundle`}
                                   checked={!!fbtSelections[item.id]}
                                   onChange={() => {
                                     setFbtSelections(prev => ({
@@ -3624,7 +3705,7 @@ function AppContent() {
                                       [item.id]: !prev[item.id]
                                     }));
                                   }}
-                                  className="w-4 h-4 rounded border-[#1C3A6E] text-[#0055ff] focus:ring-[#0055ff] bg-[#0c192d] mr-3"
+                                  className="w-4 h-4 rounded border-[#1C3A6E] text-[#0055ff] focus:ring-[#0055ff] bg-[#0c192d]"
                                 />
                               </label>
                               <div 
@@ -3638,7 +3719,7 @@ function AppContent() {
                               >
                                 <img src={item.images?.[0]} alt={item.name} className="w-full h-full object-contain" />
                               </div>
-                              <div>
+                              <div className="min-w-0">
                                 <p 
                                   className="text-xs font-black text-white hover:text-[#4da6ff] transition-colors line-clamp-1 cursor-pointer"
                                   onClick={() => {
@@ -3651,8 +3732,10 @@ function AppContent() {
                                   {item.name}
                                 </p>
                                 <div className="flex items-center gap-2 mt-1">
-                                  <span className="text-xs text-zinc-400">Size:</span>
+                                  <label htmlFor={`fbt-size-${item.id}`} className="text-xs text-zinc-400">Size:</label>
                                   <select 
+                                    id={`fbt-size-${item.id}`}
+                                    aria-label={`Size for ${item.name}`}
                                     value={fbtSizes[item.id] || item.sizes?.[0] || 'M'}
                                     onChange={(e) => {
                                       const val = e.target.value;
@@ -3661,7 +3744,7 @@ function AppContent() {
                                         [item.id]: val
                                       }));
                                     }}
-                                    className="bg-[#0c192d] border border-[#1cb96e]/30 hover:border-[#4da6ff] text-white text-[10px] font-bold py-0.5 px-1 rounded outline-none"
+                                    className="min-h-[36px] bg-[#0c192d] border border-[#1cb96e]/30 hover:border-[#4da6ff] text-white text-xs font-bold py-1 px-2 rounded outline-none cursor-pointer"
                                   >
                                     {item.sizes.map(size => (
                                       <option key={size} value={size}>{size}</option>
@@ -3676,14 +3759,15 @@ function AppContent() {
                       </div>
 
                       {/* Action block with price and CTA */}
-                      <div className="border-t lg:border-t-0 lg:border-l border-[#1C3A6E] pt-4 lg:pt-0 lg:pl-8 flex flex-col justify-center min-w-[240px]">
+                      <div className="border-t lg:border-t-0 lg:border-l border-[#1C3A6E] pt-4 lg:pt-0 lg:pl-8 flex flex-col justify-center w-full lg:w-auto lg:min-w-[240px]">
                         <p className="text-xs text-zinc-400 uppercase tracking-widest font-black">Total Bundle Price</p>
                         <p className="text-2xl font-black text-emerald-400 mt-1">৳{fbtTotalPrice.toLocaleString()}</p>
                         
                         <button 
+                          type="button"
                           onClick={handleAddFbtToCart}
                           disabled={Object.values(fbtSelections).filter(Boolean).length === 0}
-                          className="w-full mt-4 px-6 py-3 rounded-full bg-gradient-to-r from-teal-500 to-[#0055ff] text-white font-black uppercase text-[10px] tracking-widest shadow-[0_5px_15px_rgba(0,85,255,0.3)] hover:shadow-[0_8px_25px_rgba(0,85,255,0.5)] transition-all transform hover:-translate-y-0.5 disabled:opacity-40 disabled:pointer-events-none"
+                          className="w-full min-h-[44px] mt-4 px-6 py-3 rounded-full bg-gradient-to-r from-teal-500 to-[#0055ff] text-white font-black uppercase text-[10px] tracking-widest shadow-[0_5px_15px_rgba(0,85,255,0.3)] hover:shadow-[0_8px_25px_rgba(0,85,255,0.5)] transition-all transform hover:-translate-y-0.5 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
                         >
                           Add Checked to Cart ({Object.values(fbtSelections).filter(Boolean).length})
                         </button>
@@ -3820,261 +3904,269 @@ function AppContent() {
       )}
 
       {quickViewProduct && (
-        <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" onClick={() => setQuickViewProduct(null)}></div>
-          <div className={`relative w-full max-w-4xl max-h-[92dvh] overflow-y-auto border-t sm:border shadow-2xl flex flex-col md:flex-row animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200 ${isDark ? 'bg-[#0a0a0a] border-zinc-800 text-white' : 'bg-white border-zinc-200 text-zinc-900'}`}>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={quickViewProduct.name}
+          className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4"
+        >
+          <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" onClick={handleCloseQuickView}></div>
+          <div className={`relative w-full max-w-4xl max-h-[92dvh] border-t sm:border shadow-2xl flex flex-col overflow-hidden pb-safe sm:pb-0 animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200 ${isDark ? 'bg-[#0a0a0a] border-zinc-800 text-white' : 'bg-white border-zinc-200 text-zinc-900'}`}>
             {/* Close button */}
             <button
               type="button"
-              onClick={() => setQuickViewProduct(null)}
-              aria-label="Close quick view"
-              className={`absolute top-3 right-3 sm:top-4 sm:right-4 z-20 w-10 h-10 flex items-center justify-center border rounded-full transition-colors cursor-pointer ${isDark ? 'text-zinc-300 hover:text-white bg-zinc-900/95 border-zinc-800' : 'text-zinc-600 hover:text-zinc-900 bg-white/95 border-zinc-200'}`}
+              onClick={handleCloseQuickView}
+              aria-label="Close"
+              className={`absolute top-3 right-3 sm:top-4 sm:right-4 z-20 w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center border rounded-full transition-colors cursor-pointer ${isDark ? 'text-zinc-200 hover:text-white bg-zinc-900/95 border-zinc-700' : 'text-zinc-700 hover:text-zinc-900 bg-white/95 border-zinc-300'}`}
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
             </button>
 
-            <div className={`w-full md:w-1/2 flex flex-col justify-between p-4 sm:p-6 border-b md:border-b-0 md:border-r relative ${isDark ? 'bg-zinc-950 border-zinc-800' : 'bg-[#FAEDEB]/40 border-zinc-200'}`}>
-              <div className="flex items-center justify-between gap-2 mb-3">
-                {quickViewProduct.originalPrice && quickViewProduct.originalPrice > quickViewProduct.price ? (
-                  <span className={`px-2.5 py-1 text-xs font-semibold tabular-nums text-white ${isDark ? 'bg-[#0055ff]' : 'bg-zinc-900'}`}>
-                    -{Math.round(((quickViewProduct.originalPrice - quickViewProduct.price) / quickViewProduct.originalPrice) * 100)}%
-                  </span>
-                ) : <span />}
-
-                <div
-                  role="tablist"
-                  aria-label="Quick view media mode"
-                  className={`inline-flex items-center p-0.5 border text-[11px] font-semibold uppercase tracking-wider ${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-zinc-200'}`}
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={quickViewMediaTab === 'photos'}
-                    onClick={() => setQuickViewMediaTab('photos')}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 transition-colors cursor-pointer ${
-                      quickViewMediaTab === 'photos'
-                        ? (isDark ? 'bg-white text-black' : 'bg-zinc-900 text-white')
-                        : (isDark ? 'text-zinc-400 hover:text-white' : 'text-zinc-600 hover:text-zinc-900')
-                    }`}
-                  >
-                    <ImageIcon size={12} />
-                    <span>Photos</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={quickViewMediaTab === '3d'}
-                    onClick={() => setQuickViewMediaTab('3d')}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 transition-colors cursor-pointer ${
-                      quickViewMediaTab === '3d'
-                        ? (isDark ? 'bg-[#0055ff] text-white' : 'bg-zinc-900 text-white')
-                        : (isDark ? 'text-zinc-400 hover:text-white' : 'text-zinc-600 hover:text-zinc-900')
-                    }`}
-                  >
-                    <Box size={12} />
-                    <span>3D Preview</span>
-                  </button>
-                </div>
-              </div>
-
-              {quickViewMediaTab === 'photos' ? (
-                <div className="flex-1 flex items-center justify-center min-h-[290px] sm:min-h-[380px]">
-                  <img
-                    loading="lazy"
-                    src={quickViewProduct.images?.[0]}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-auto max-h-[280px] sm:max-h-[370px] object-contain"
-                    alt={quickViewProduct.name}
-                  />
-                </div>
-              ) : (
-                <Suspense
-                  fallback={
-                    <div className={`w-full h-[290px] sm:h-[380px] flex flex-col items-center justify-center gap-2 border ${isDark ? 'bg-[#0c0e14] border-zinc-800 text-zinc-400' : 'bg-zinc-100 border-zinc-200 text-zinc-600'}`}>
-                      <div className="w-6 h-6 border-2 border-[#0055ff] border-t-transparent rounded-full animate-spin" />
-                      <span className="text-[11px] font-semibold uppercase tracking-widest">Loading 3D Turntable…</span>
-                    </div>
-                  }
-                >
-                  <QuickView3DPreview
-                    product={quickViewProduct}
-                    isDark={isDark}
-                    activeColor={quickViewProduct.colors?.[0]}
-                  />
-                </Suspense>
-              )}
-            </div>
-
-            <div className="w-full md:w-1/2 p-5 sm:p-8 flex flex-col justify-between space-y-5">
-              <div className="space-y-4">
-                <div className="space-y-1.5">
-                  <p className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-[0.2em]">
-                    {quickViewProduct.category} · {quickViewProduct.stock > 0 ? `${quickViewProduct.stock} in stock` : 'Out of stock'}
-                  </p>
-                  <h2 className="heading-font text-2xl sm:text-3xl text-zinc-900 dark:text-white font-bold tracking-tight leading-tight">
-                    {quickViewProduct.name}
-                  </h2>
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <div className="flex items-baseline gap-2.5 font-mono tabular-nums">
-                      <p className="text-2xl text-zinc-900 dark:text-white font-bold">
-                        ৳{quickViewProduct.price.toLocaleString()}
-                      </p>
-                      {quickViewProduct.originalPrice && quickViewProduct.originalPrice > quickViewProduct.price && (
-                        <p className="text-sm text-zinc-400 line-through">
-                          ৳{quickViewProduct.originalPrice.toLocaleString()}
-                        </p>
-                      )}
-                    </div>
-                    {(() => {
-                      const activeAlert = userPriceAlerts.find(a => a.productId === quickViewProduct.id && a.status === 'ACTIVE');
-                      return (
-                        <button
-                          type="button"
-                          onClick={() => setPriceAlertModalProduct(quickViewProduct)}
-                          className={`inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 text-xs font-medium whitespace-nowrap shrink-0 transition-colors border cursor-pointer ${
-                            activeAlert
-                              ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
-                              : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:border-zinc-900 dark:hover:border-white'
-                          }`}
-                        >
-                          {activeAlert ? <BellRing size={13} /> : <Bell size={13} />}
-                          <span>{activeAlert ? `Alert < ৳${activeAlert.targetPrice.toLocaleString()}` : 'Price Alert'}</span>
-                        </button>
-                      );
-                    })()}
-                  </div>
-                </div>
-
-                <p className="text-zinc-600 dark:text-zinc-400 text-sm line-clamp-3 leading-relaxed">
-                  {quickViewProduct.description}
-                </p>
-
-                {/* Interactive S / M / L / XL Size Selector Buttons */}
-                <div className="space-y-2 pt-3 border-t border-zinc-200 dark:border-zinc-800">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                      Select Size
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain flex flex-col md:flex-row">
+              <div className={`w-full md:w-1/2 flex flex-col justify-between p-4 sm:p-6 border-b md:border-b-0 md:border-r relative ${isDark ? 'bg-zinc-950 border-zinc-800' : 'bg-[#FAEDEB]/40 border-zinc-200'}`}>
+                <div className="flex items-center justify-between gap-2 mb-3 pr-12 md:pr-0">
+                  {quickViewProduct.originalPrice && quickViewProduct.originalPrice > quickViewProduct.price ? (
+                    <span className={`px-2.5 py-1 text-xs font-semibold tabular-nums text-white ${isDark ? 'bg-[#0055ff]' : 'bg-zinc-900'}`}>
+                      -{Math.round(((quickViewProduct.originalPrice - quickViewProduct.price) / quickViewProduct.originalPrice) * 100)}%
                     </span>
+                  ) : <span />}
+
+                  <div
+                    role="tablist"
+                    aria-label="Quick view media mode"
+                    className={`inline-flex items-center p-0.5 border text-[11px] font-semibold uppercase tracking-wider ${isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-zinc-200'}`}
+                  >
                     <button
                       type="button"
-                      onClick={() => setIsSizeGuideOpen(true)}
-                      className="text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                      role="tab"
+                      aria-selected={quickViewMediaTab === 'photos'}
+                      onClick={() => setQuickViewMediaTab('photos')}
+                      className={`min-h-[38px] inline-flex items-center gap-1.5 px-2.5 py-1.5 transition-colors cursor-pointer ${
+                        quickViewMediaTab === 'photos'
+                          ? (isDark ? 'bg-white text-black' : 'bg-zinc-900 text-white')
+                          : (isDark ? 'text-zinc-400 hover:text-white' : 'text-zinc-600 hover:text-zinc-900')
+                      }`}
                     >
-                      <Ruler size={12} /> Size Guide
+                      <ImageIcon size={12} />
+                      <span>Photos</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={quickViewMediaTab === '3d'}
+                      onClick={() => setQuickViewMediaTab('3d')}
+                      className={`min-h-[38px] inline-flex items-center gap-1.5 px-2.5 py-1.5 transition-colors cursor-pointer ${
+                        quickViewMediaTab === '3d'
+                          ? (isDark ? 'bg-[#0055ff] text-white' : 'bg-zinc-900 text-white')
+                          : (isDark ? 'text-zinc-400 hover:text-white' : 'text-zinc-600 hover:text-zinc-900')
+                      }`}
+                    >
+                      <Box size={12} />
+                      <span>3D Preview</span>
                     </button>
                   </div>
-                  <div className="flex flex-wrap gap-2" role="group" aria-label="Select size">
-                    {(quickViewProduct.sizes && quickViewProduct.sizes.length > 0 ? quickViewProduct.sizes : ['S', 'M', 'L', 'XL']).map(size => {
-                      const qty = getSizeStock(quickViewProduct, size, quickViewProduct.colors?.[0]);
-                      const isSizeOut = quickViewProduct.stock <= 0 || qty <= 0;
-                      const isSelected = (selectedSize || quickViewProduct.sizes?.[0] || 'L') === size;
-                      return (
-                        <button
-                          key={size}
-                          type="button"
-                          onClick={() => setSelectedSize(size)}
-                          aria-pressed={isSelected}
-                          className={`min-w-[46px] min-h-[44px] px-3 text-xs font-semibold border transition-colors cursor-pointer ${
-                            isSelected
-                              ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-white dark:text-black dark:border-white'
-                              : isSizeOut
-                                ? 'border-zinc-200 dark:border-zinc-800 text-zinc-400 line-through'
-                                : 'border-zinc-300 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 hover:border-zinc-900 dark:hover:border-white'
-                          }`}
-                        >
-                          {size}
-                        </button>
-                      );
-                    })}
-                  </div>
                 </div>
+
+                {quickViewMediaTab === 'photos' ? (
+                  <div className="flex-1 flex items-center justify-center min-h-[260px] sm:min-h-[380px]">
+                    <img
+                      loading="lazy"
+                      src={quickViewProduct.images?.[0]}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-auto max-h-[260px] sm:max-h-[370px] object-contain"
+                      alt={quickViewProduct.name}
+                    />
+                  </div>
+                ) : (
+                  <Suspense
+                    fallback={
+                      <div className={`w-full h-[260px] sm:h-[380px] flex flex-col items-center justify-center gap-2 border ${isDark ? 'bg-[#0c0e14] border-zinc-800 text-zinc-400' : 'bg-zinc-100 border-zinc-200 text-zinc-600'}`}>
+                        <div className="w-6 h-6 border-2 border-[#0055ff] border-t-transparent rounded-full animate-spin" />
+                        <span className="text-[11px] font-semibold uppercase tracking-widest">Loading 3D Turntable…</span>
+                      </div>
+                    }
+                  >
+                    <QuickView3DPreview
+                      product={quickViewProduct}
+                      isDark={isDark}
+                      activeColor={quickViewProduct.colors?.[0]}
+                    />
+                  </Suspense>
+                )}
               </div>
 
-              {/* Sticky Bottom Action Bar on Mobile / Clean CTA Row on Desktop */}
-              <div className={`sticky bottom-0 -mx-5 sm:mx-0 px-5 sm:px-0 py-3 sm:py-0 backdrop-blur-sm border-t sm:border-t-0 space-y-2.5 ${isDark ? 'bg-[#0a0a0a]/95 border-zinc-800' : 'bg-white/95 border-zinc-200'}`}>
-                {(() => {
-                  const chosenSize = selectedSize || quickViewProduct.sizes?.[0] || 'L';
-                  const qvStock = getSizeStock(quickViewProduct, chosenSize, quickViewProduct.colors?.[0]);
-                  const isQvSoldOut = quickViewProduct.stock <= 0 || qvStock <= 0;
-                  if (isQvSoldOut) {
-                    const existingQvAlert = userRestockAlerts.find(
-                      a => a.productId === quickViewProduct.id && a.status === 'ACTIVE' && (!chosenSize || a.size === chosenSize)
-                    );
-                    return (
+              <div className="w-full md:w-1/2 p-5 sm:p-8 flex flex-col justify-between space-y-5">
+                <div className="space-y-4">
+                  <div className="space-y-1.5 md:pr-10">
+                    <p className={`text-[11px] font-semibold uppercase tracking-[0.2em] ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                      {quickViewProduct.category} · {quickViewProduct.stock > 0 ? `${quickViewProduct.stock} in stock` : 'Out of stock'}
+                    </p>
+                    <h2 className={`heading-font text-2xl sm:text-3xl font-bold tracking-tight leading-tight ${isDark ? 'text-white' : 'text-zinc-900'}`}>
+                      {quickViewProduct.name}
+                    </h2>
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                      <div className="flex items-baseline gap-2.5 font-mono tabular-nums">
+                        <p className={`text-2xl font-bold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
+                          ৳{quickViewProduct.price.toLocaleString()}
+                        </p>
+                        {quickViewProduct.originalPrice && quickViewProduct.originalPrice > quickViewProduct.price && (
+                          <p className="text-sm text-zinc-400 line-through">
+                            ৳{quickViewProduct.originalPrice.toLocaleString()}
+                          </p>
+                        )}
+                      </div>
+                      {(() => {
+                        const activeAlert = userPriceAlerts.find(a => a.productId === quickViewProduct.id && a.status === 'ACTIVE');
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => setPriceAlertModalProduct(quickViewProduct)}
+                            className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors border cursor-pointer ${
+                              activeAlert
+                                ? (isDark ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-700')
+                                : (isDark ? 'bg-zinc-900 border-zinc-700 text-zinc-300 hover:border-white' : 'bg-zinc-50 border-zinc-300 text-zinc-700 hover:border-zinc-900')
+                            }`}
+                          >
+                            {activeAlert ? <BellRing size={13} /> : <Bell size={13} />}
+                            <span>{activeAlert ? `Alert < ৳${activeAlert.targetPrice.toLocaleString()}` : 'Price Alert'}</span>
+                          </button>
+                        );
+                      })()}
+                    </div>
+                  </div>
+
+                  <p className={`text-sm line-clamp-3 leading-relaxed ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                    {quickViewProduct.description}
+                  </p>
+
+                  {/* Interactive S / M / L / XL Size Selector Buttons */}
+                  <div className={`space-y-2 pt-3 border-t ${isDark ? 'border-zinc-800' : 'border-zinc-200'}`}>
+                    <div className="flex items-center justify-between">
+                      <span className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                        Select Size
+                      </span>
                       <button
                         type="button"
-                        onClick={() =>
-                          setRestockModalContext({
-                            product: quickViewProduct,
-                            size: chosenSize,
-                            color: quickViewProduct.colors?.[0],
-                          })
-                        }
-                        className={`w-full min-h-[46px] text-white font-semibold uppercase tracking-wider text-xs flex items-center justify-center gap-2 cursor-pointer transition-all duration-150 motion-reduce:transform-none ${
-                          isDark
-                            ? 'bg-[#0055ff] shadow-[0_3px_0_0_#002d8a] hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-none'
-                            : 'bg-zinc-900 shadow-[0_3px_0_0_#000000] hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-none'
-                        }`}
+                        onClick={() => setIsSizeGuideOpen(true)}
+                        className={`min-h-[36px] text-xs font-medium hover:underline inline-flex items-center gap-1 cursor-pointer ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}
                       >
-                        {existingQvAlert ? <BellRing size={14} /> : <Bell size={14} />}
-                        <span>{existingQvAlert ? `Alert Active (${existingQvAlert.size})` : 'Notify on Restock'}</span>
-                      </button>
-                    );
-                  }
-                  return (
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          addToCart(quickViewProduct, chosenSize, quickViewProduct.colors?.[0], 1, true);
-                          setQuickViewProduct(null);
-                        }}
-                        className={`min-h-[46px] px-4 border font-semibold uppercase tracking-wider text-xs transition-all duration-150 cursor-pointer whitespace-nowrap motion-reduce:transform-none ${
-                          isDark
-                            ? 'bg-zinc-900 border-zinc-600 text-white hover:bg-zinc-800 shadow-[0_3px_0_0_#27272a] hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-none'
-                            : 'bg-white border-zinc-900 text-zinc-900 hover:bg-zinc-100 shadow-[0_3px_0_0_#18181b] hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-none'
-                        }`}
-                      >
-                        Add to Cart
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          addToCart(quickViewProduct, chosenSize, quickViewProduct.colors?.[0], 1, true);
-                          setQuickViewProduct(null);
-                          setIsCartOpen(false);
-                          setIsCheckoutOpen(true);
-                        }}
-                        className={`min-h-[46px] px-4 text-white font-semibold uppercase tracking-wider text-xs transition-all duration-150 cursor-pointer whitespace-nowrap motion-reduce:transform-none ${
-                          isDark
-                            ? 'bg-[#0055ff] hover:bg-[#0044cc] shadow-[0_3px_0_0_#002d8a] hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-none'
-                            : 'bg-zinc-900 hover:bg-zinc-800 shadow-[0_3px_0_0_#000000] hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-none'
-                        }`}
-                      >
-                        Buy Now
+                        <Ruler size={12} /> Size Guide
                       </button>
                     </div>
-                  );
-                })()}
+                    <div className="flex flex-wrap gap-2" role="group" aria-label="Select size">
+                      {(quickViewProduct.sizes && quickViewProduct.sizes.length > 0 ? quickViewProduct.sizes : ['S', 'M', 'L', 'XL']).map(size => {
+                        const qty = getSizeStock(quickViewProduct, size, quickViewProduct.colors?.[0]);
+                        const isSizeOut = quickViewProduct.stock <= 0 || qty <= 0;
+                        const isSelected = (selectedSize || quickViewProduct.sizes?.[0] || 'L') === size;
+                        return (
+                          <button
+                            key={size}
+                            type="button"
+                            onClick={() => setSelectedSize(size)}
+                            aria-pressed={isSelected}
+                            className={`min-w-[46px] min-h-[44px] px-3 text-xs font-semibold border transition-colors cursor-pointer ${
+                              isSelected
+                                ? (isDark ? 'bg-white text-black border-white' : 'bg-zinc-900 text-white border-zinc-900')
+                                : isSizeOut
+                                  ? (isDark ? 'border-zinc-800 text-zinc-500 line-through' : 'border-zinc-200 text-zinc-400 line-through')
+                                  : (isDark ? 'border-zinc-700 text-zinc-200 hover:border-white' : 'border-zinc-300 text-zinc-800 hover:border-zinc-900')
+                            }`}
+                          >
+                            {size}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
 
-                <div className="flex items-center justify-between pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuickViewProduct(null);
-                      setSelectedProduct(quickViewProduct);
-                    }}
-                    className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:underline cursor-pointer"
-                  >
-                    View Full Product Details →
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(`Check out ${quickViewProduct.name} (৳${quickViewProduct.price.toLocaleString()}) at ${window.location.origin}/#product=${quickViewProduct.id}`)}`, '_blank')}
-                    className="text-xs font-medium text-[#15803d] dark:text-emerald-400 hover:underline cursor-pointer"
-                  >
-                    Share on WhatsApp
-                  </button>
+                {/* Sticky Bottom Action Bar on Mobile / Clean CTA Row on Desktop */}
+                <div className={`sticky bottom-0 -mx-5 sm:mx-0 px-5 sm:px-0 py-3 sm:py-0 backdrop-blur-sm border-t sm:border-t-0 space-y-2.5 ${isDark ? 'bg-[#0a0a0a]/95 border-zinc-800' : 'bg-white/95 border-zinc-200'}`}>
+                  {(() => {
+                    const chosenSize = selectedSize || quickViewProduct.sizes?.[0] || 'L';
+                    const qvStock = getSizeStock(quickViewProduct, chosenSize, quickViewProduct.colors?.[0]);
+                    const isQvSoldOut = quickViewProduct.stock <= 0 || qvStock <= 0;
+                    if (isQvSoldOut) {
+                      const existingQvAlert = userRestockAlerts.find(
+                        a => a.productId === quickViewProduct.id && a.status === 'ACTIVE' && (!chosenSize || a.size === chosenSize)
+                      );
+                      return (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRestockModalContext({
+                              product: quickViewProduct,
+                              size: chosenSize,
+                              color: quickViewProduct.colors?.[0],
+                            })
+                          }
+                          className={`w-full min-h-[46px] text-white font-semibold uppercase tracking-wider text-xs flex items-center justify-center gap-2 cursor-pointer transition-all duration-150 motion-reduce:transform-none ${
+                            isDark
+                              ? 'bg-[#0055ff] shadow-[0_3px_0_0_#002d8a] hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-none'
+                              : 'bg-zinc-900 shadow-[0_3px_0_0_#000000] hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-none'
+                          }`}
+                        >
+                          {existingQvAlert ? <BellRing size={14} /> : <Bell size={14} />}
+                          <span>{existingQvAlert ? `Alert Active (${existingQvAlert.size})` : 'Notify on Restock'}</span>
+                        </button>
+                      );
+                    }
+                    return (
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            addToCart(quickViewProduct, chosenSize, quickViewProduct.colors?.[0], 1, true);
+                            setQuickViewProduct(null);
+                          }}
+                          className={`min-h-[46px] px-4 border font-semibold uppercase tracking-wider text-xs transition-all duration-150 cursor-pointer whitespace-nowrap motion-reduce:transform-none ${
+                            isDark
+                              ? 'bg-zinc-900 border-zinc-600 text-white hover:bg-zinc-800 shadow-[0_3px_0_0_#27272a] hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-none'
+                              : 'bg-white border-zinc-900 text-zinc-900 hover:bg-zinc-100 shadow-[0_3px_0_0_#18181b] hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-none'
+                          }`}
+                        >
+                          Add to Cart
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            addToCart(quickViewProduct, chosenSize, quickViewProduct.colors?.[0], 1, true);
+                            setQuickViewProduct(null);
+                            setIsCartOpen(false);
+                            setIsCheckoutOpen(true);
+                          }}
+                          className={`min-h-[46px] px-4 text-white font-semibold uppercase tracking-wider text-xs transition-all duration-150 cursor-pointer whitespace-nowrap motion-reduce:transform-none ${
+                            isDark
+                              ? 'bg-[#0055ff] hover:bg-[#0044cc] shadow-[0_3px_0_0_#002d8a] hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-none'
+                              : 'bg-zinc-900 hover:bg-zinc-800 shadow-[0_3px_0_0_#000000] hover:-translate-y-0.5 active:translate-y-[2px] active:shadow-none'
+                          }`}
+                        >
+                          Buy Now
+                        </button>
+                      </div>
+                    );
+                  })()}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuickViewProduct(null);
+                        setSelectedProduct(quickViewProduct);
+                      }}
+                      className={`min-h-[40px] inline-flex items-center text-xs font-semibold hover:underline cursor-pointer ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}
+                    >
+                      View Full Product Details →
+                    </button>
+                    <a
+                      href={`https://wa.me/?text=${encodeURIComponent(`Check out ${quickViewProduct.name} (৳${quickViewProduct.price.toLocaleString()}) at ${window.location.origin}/#product=${quickViewProduct.id}`)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`min-h-[40px] inline-flex items-center text-xs font-medium hover:underline cursor-pointer ${isDark ? 'text-emerald-400' : 'text-[#15803d]'}`}
+                    >
+                      Share on WhatsApp
+                    </a>
+                  </div>
                 </div>
               </div>
             </div>
@@ -4121,8 +4213,8 @@ function AppContent() {
               }}
               className={`relative flex flex-col items-center justify-center gap-1 min-w-[56px] min-h-[48px] px-2 transition-colors duration-300 ${
                 currentView === ViewState.STORE && !isSearchOpen && !isCartOpen 
-                  ? 'text-zinc-900 dark:text-[#0055ff]' 
-                  : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
+                  ? (isDark ? 'text-[#0055ff]' : 'text-zinc-900')
+                  : (isDark ? 'text-zinc-400 hover:text-white' : 'text-zinc-600 hover:text-zinc-900')
               }`}
             >
               {currentView === ViewState.STORE && !isSearchOpen && !isCartOpen && (
@@ -4153,8 +4245,8 @@ function AppContent() {
               }}
               className={`relative flex flex-col items-center justify-center gap-1 min-w-[56px] min-h-[48px] px-2 transition-colors duration-300 ${
                 isSearchOpen 
-                  ? 'text-zinc-900 dark:text-[#0055ff]' 
-                  : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
+                  ? (isDark ? 'text-[#0055ff]' : 'text-zinc-900')
+                  : (isDark ? 'text-zinc-400 hover:text-white' : 'text-zinc-600 hover:text-zinc-900')
               }`}
             >
               {isSearchOpen && (
@@ -4185,8 +4277,10 @@ function AppContent() {
               }}
               className={`relative flex flex-col items-center justify-center gap-1 min-w-[56px] min-h-[48px] px-2 transition-all duration-300 ${
                 isCartOpen 
-                  ? 'text-zinc-900 dark:text-[#0055ff]' 
-                  : cartBounce ? 'scale-110 text-zinc-900 dark:text-[#0055ff]' : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
+                  ? (isDark ? 'text-[#0055ff]' : 'text-zinc-900')
+                  : cartBounce
+                  ? `scale-110 ${isDark ? 'text-[#0055ff]' : 'text-zinc-900'}`
+                  : (isDark ? 'text-zinc-400 hover:text-white' : 'text-zinc-600 hover:text-zinc-900')
               }`}
             >
               {isCartOpen && (
@@ -4226,8 +4320,8 @@ function AppContent() {
               }}
               className={`relative flex flex-col items-center justify-center gap-1 min-w-[56px] min-h-[48px] px-2 transition-colors duration-300 ${
                 currentView === ViewState.TRACK_ORDER && !isSearchOpen && !isCartOpen 
-                  ? 'text-zinc-900 dark:text-[#0055ff]' 
-                  : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
+                  ? (isDark ? 'text-[#0055ff]' : 'text-zinc-900')
+                  : (isDark ? 'text-zinc-400 hover:text-white' : 'text-zinc-600 hover:text-zinc-900')
               }`}
             >
               {currentView === ViewState.TRACK_ORDER && !isSearchOpen && !isCartOpen && (
@@ -4265,8 +4359,8 @@ function AppContent() {
               }}
               className={`relative flex flex-col items-center justify-center gap-1 min-w-[56px] min-h-[48px] px-2 transition-colors duration-300 ${
                 (currentView === ViewState.CUSTOMER_LOGIN || currentView === ViewState.CUSTOMER_PROFILE) && !isSearchOpen && !isCartOpen 
-                  ? 'text-zinc-900 dark:text-[#0055ff]' 
-                  : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
+                  ? (isDark ? 'text-[#0055ff]' : 'text-zinc-900')
+                  : (isDark ? 'text-zinc-400 hover:text-white' : 'text-zinc-600 hover:text-zinc-900')
               }`}
             >
               {(currentView === ViewState.CUSTOMER_LOGIN || currentView === ViewState.CUSTOMER_PROFILE) && !isSearchOpen && !isCartOpen && (
@@ -4370,18 +4464,22 @@ function AppContent() {
             exit={{ y: 100 }}
             className="fixed bottom-20 md:bottom-8 left-1/2 -translate-x-1/2 z-[90] w-full max-w-xl px-4 pointer-events-none"
           >
-            <div className="bg-white/95 dark:bg-[#010816]/90 backdrop-blur-xl border border-zinc-200 dark:border-zinc-800 p-3.5 sm:p-4 shadow-xl flex items-center justify-between gap-3 pointer-events-auto rounded-2xl md:rounded-full">
+            <div className={`backdrop-blur-xl border p-3.5 sm:p-4 shadow-xl flex items-center justify-between gap-3 pointer-events-auto rounded-2xl md:rounded-full ${
+              isDark ? 'bg-[#010816]/90 border-zinc-800' : 'bg-white/95 border-zinc-200'
+            }`}>
               <div className="flex items-center gap-3">
                 <div className="flex -space-x-4 overflow-hidden">
                   {compareList.map(product => (
-                    <div key={`compare-thumb-${product.id}`} className="inline-block h-10 w-10 rounded-full ring-2 ring-white dark:ring-[#010816] object-cover bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 overflow-hidden shrink-0">
+                    <div key={`compare-thumb-${product.id}`} className={`inline-block h-10 w-10 rounded-full ring-2 object-cover border overflow-hidden shrink-0 ${
+                      isDark ? 'ring-[#010816] bg-zinc-900 border-zinc-800' : 'ring-white bg-zinc-100 border-zinc-200'
+                    }`}>
                       <img loading="lazy" src={product.images[0]} alt="" className="w-full h-full object-cover" />
                     </div>
                   ))}
                 </div>
                 <div className="hidden sm:block">
-                  <p className="text-[11px] font-bold text-zinc-900 dark:text-white">{compareList.length} Items Selected</p>
-                  <p className="text-[10px] text-zinc-500 dark:text-[#0055ff] font-medium">{3 - compareList.length} slot(s) left</p>
+                  <p className={`text-[11px] font-bold ${isDark ? 'text-white' : 'text-zinc-900'}`}>{compareList.length} Items Selected</p>
+                  <p className={`text-[10px] font-medium ${isDark ? 'text-[#4da6ff]' : 'text-zinc-600'}`}>{3 - compareList.length} slot(s) left</p>
                 </div>
               </div>
 
@@ -4390,7 +4488,11 @@ function AppContent() {
                   type="button"
                   onClick={() => setIsCompareOpen(true)}
                   disabled={compareList.length < 2}
-                  className={`min-h-[44px] px-5 sm:px-6 py-2.5 text-[11px] font-semibold uppercase tracking-wider transition-all rounded-full ${compareList.length >= 2 ? 'bg-[#111111] dark:bg-[#0055ff] text-white shadow-md hover:scale-105 cursor-pointer' : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-500 cursor-not-allowed'}`}
+                  className={`min-h-[44px] px-5 sm:px-6 py-2.5 text-[11px] font-semibold uppercase tracking-wider transition-all rounded-full ${
+                    compareList.length >= 2
+                      ? (isDark ? 'bg-[#0055ff] text-white shadow-md hover:scale-105 cursor-pointer' : 'bg-[#111111] text-white shadow-md hover:scale-105 cursor-pointer')
+                      : (isDark ? 'bg-zinc-800 text-zinc-500 cursor-not-allowed' : 'bg-zinc-200 text-zinc-500 cursor-not-allowed')
+                  }`}
                 >
                   {compareList.length < 2 ? 'Select 2+ to Compare' : 'Compare Now'}
                 </button>
@@ -4398,7 +4500,7 @@ function AppContent() {
                   type="button"
                   onClick={() => setCompareList([])}
                   aria-label="Clear comparison selection"
-                  className="w-11 h-11 rounded-full flex items-center justify-center text-zinc-500 hover:text-rose-500 transition-colors cursor-pointer"
+                  className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-zinc-500 hover:text-rose-500 transition-colors cursor-pointer"
                 >
                   <X size={18} />
                 </button>
@@ -4433,7 +4535,11 @@ function AppContent() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.8, y: 20 }}
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="fixed bottom-36 right-4 md:bottom-24 md:right-6 z-[68] w-11 h-11 bg-white dark:bg-black border border-zinc-300 dark:border-zinc-800 text-zinc-900 dark:text-[#0055ff] hover:bg-zinc-900 hover:text-white dark:hover:border-[#0055ff] rounded-full flex items-center justify-center shadow-lg transition-all cursor-pointer group"
+            className={`fixed bottom-36 right-4 md:bottom-24 md:right-6 z-[68] w-11 h-11 min-w-[44px] min-h-[44px] border rounded-full flex items-center justify-center shadow-lg transition-all cursor-pointer group ${
+              isDark
+                ? 'bg-black border-zinc-800 text-[#0055ff] hover:border-[#0055ff]'
+                : 'bg-white border-zinc-300 text-zinc-900 hover:bg-zinc-900 hover:text-white'
+            }`}
             title="Back to Top"
             aria-label="Back to Top"
           >
@@ -4557,47 +4663,55 @@ function AppContent() {
       )}
 
       {showDiagnosticModal && diagnosticReport && (
-        <div id="google-diag-modal" className="fixed inset-0 bg-black/80 backdrop-blur-md z-[210] flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-300 font-sans">
-          <div className="bg-zinc-950 border border-zinc-800 w-full max-w-2xl p-6 md:p-8 space-y-6 relative rounded-none shadow-[0_0_50px_rgba(0,85,255,0.15)] text-white">
-            <button 
-              onClick={() => setShowDiagnosticModal(false)}
-              className="absolute top-4 right-4 text-zinc-500 hover:text-white transition-colors p-2 cursor-pointer"
-              title="Close System diagnostics"
-            >
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" /></svg>
-            </button>
-
-            <header className="border-b border-zinc-800 pb-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-[#0055ff]/10 border border-[#0055ff]/30 text-[#0055ff]">
+        <div
+          id="google-diag-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Google OAuth Security Diagnostics"
+          className="fixed inset-0 z-[210] flex items-center justify-center p-4 animate-in fade-in duration-300 font-sans"
+        >
+          <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={handleCloseDiagnosticModal} />
+          <div className="relative bg-zinc-950 border border-zinc-800 w-full max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden rounded-none shadow-[0_0_50px_rgba(0,85,255,0.15)] text-white pb-safe sm:pb-0">
+            <header className="flex items-start justify-between gap-4 p-5 sm:p-6 border-b border-zinc-800 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="p-2 bg-[#0055ff]/10 border border-[#0055ff]/30 text-[#0055ff] shrink-0">
                   <svg className="w-5 h-5 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                   </svg>
                 </div>
-                <div>
-                  <h3 className="text-sm font-black uppercase tracking-widest text-[#0055ff]">Google_OAuth_Security_Diagnostics</h3>
-                  <p className="text-[10px] text-zinc-500 uppercase mt-0.5 tracking-wider">Automated Identity Integration Audit Tool</p>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-black uppercase tracking-widest text-[#0055ff] truncate">Google_OAuth_Security_Diagnostics</h3>
+                  <p className="text-[10px] text-zinc-400 uppercase mt-0.5 tracking-wider">Automated Identity Integration Audit Tool</p>
                 </div>
               </div>
+              <button 
+                type="button"
+                onClick={handleCloseDiagnosticModal}
+                aria-label="Close"
+                className="w-11 h-11 min-w-[44px] min-h-[44px] -mr-2 -mt-2 flex items-center justify-center text-zinc-400 hover:text-white hover:bg-zinc-900 rounded-full transition-colors cursor-pointer shrink-0"
+                title="Close System diagnostics"
+              >
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" /></svg>
+              </button>
             </header>
 
-            <div className="space-y-4">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-4">
               {/* Configuration Status Grid */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div className="p-3 bg-zinc-900/40 border border-zinc-900 flex flex-col justify-between">
-                  <span className="text-[8px] font-black uppercase tracking-widest text-zinc-500">Iframe Sandbox?</span>
+                  <span className="text-[8px] font-black uppercase tracking-widest text-zinc-400">Iframe Sandbox?</span>
                   <span className={`text-[10px] font-bold mt-1 ${diagnosticReport.checks.isInIframe ? "text-amber-500" : "text-emerald-500"}`}>
                     {diagnosticReport.checks.isInIframe ? "⚠️ Sandbox (Nested)" : "✅ Direct Origin"}
                   </span>
                 </div>
                 <div className="p-3 bg-zinc-900/40 border border-zinc-900 flex flex-col justify-between">
-                  <span className="text-[8px] font-black uppercase tracking-widest text-zinc-500">Auth Domain Set?</span>
+                  <span className="text-[8px] font-black uppercase tracking-widest text-zinc-400">Auth Domain Set?</span>
                   <span className={`text-[10px] font-bold mt-1 ${diagnosticReport.checks.authDomainPresent ? "text-emerald-500" : "text-rose-500"}`}>
                     {diagnosticReport.checks.authDomainPresent ? "✅ Configured" : "❌ Missing Configuration"}
                   </span>
                 </div>
                 <div className="p-3 bg-zinc-900/40 border border-zinc-900 flex flex-col justify-between">
-                  <span className="text-[8px] font-black uppercase tracking-widest text-zinc-500">Domain Match?</span>
+                  <span className="text-[8px] font-black uppercase tracking-widest text-zinc-400">Domain Match?</span>
                   <span className={`text-[10px] font-bold mt-1 ${diagnosticReport.checks.domainMatch ? "text-emerald-500" : "text-amber-500"}`}>
                     {diagnosticReport.checks.domainMatch ? "✅ Direct Alignment" : "⚠️ Cross-Origin Proxy"}
                   </span>
@@ -4606,13 +4720,13 @@ function AppContent() {
 
               {/* Host and Target Information */}
               <div className="bg-zinc-900/50 p-4 border border-zinc-900 space-y-2 text-[10px] font-mono">
-                <div className="flex justify-between border-b border-zinc-800/50 pb-1.5 text-zinc-400">
+                <div className="flex flex-wrap justify-between gap-2 border-b border-zinc-800/50 pb-1.5 text-zinc-400">
                   <span>Firebase Auth Domain:</span>
-                  <span className="text-white font-bold">{diagnosticReport.authDomain || "NULL"}</span>
+                  <span className="text-white font-bold break-all">{diagnosticReport.authDomain || "NULL"}</span>
                 </div>
-                <div className="flex justify-between pt-1.5 text-zinc-400">
+                <div className="flex flex-wrap justify-between gap-2 pt-1.5 text-zinc-400">
                   <span>Client Host Origin:</span>
-                  <span className="text-white font-bold">{diagnosticReport.currentOrigin || "NULL"}</span>
+                  <span className="text-white font-bold break-all">{diagnosticReport.currentOrigin || "NULL"}</span>
                 </div>
               </div>
 
@@ -4635,7 +4749,7 @@ function AppContent() {
                       <div className="w-8 h-8 border-2 border-[#0055ff]/30 border-t-[#0055ff] rounded-full animate-spin"></div>
                       <div>
                         <p className="text-[10px] font-black uppercase tracking-widest text-white animate-pulse">Awaiting Google Identity Popup...</p>
-                        <p className="text-[8px] text-zinc-500 uppercase mt-1 tracking-wider">Please authorize connection when prompted.</p>
+                        <p className="text-[8px] text-zinc-400 uppercase mt-1 tracking-wider">Please authorize connection when prompted.</p>
                       </div>
                     </div>
                   ) : diagnosticReport.status === 'SUCCESS' ? (
@@ -4654,7 +4768,7 @@ function AppContent() {
                       </div>
 
                       {/* Technical Troubleshooting Advice */}
-                      <div className="bg-zinc-900/80 p-4 border border-zinc-850 space-y-3">
+                      <div className="bg-zinc-900/80 p-4 border border-zinc-800 space-y-3">
                         <h4 className="text-[9px] font-black uppercase tracking-wider text-[#0055ff]">🔧 Actionable Troubleshooting Steps</h4>
                         
                         {diagnosticReport.code === 'auth/popup-closed-by-user' && (
@@ -4685,15 +4799,15 @@ function AppContent() {
                       {/* Stack Trace Container */}
                       {diagnosticReport.stack && (
                         <div className="space-y-1">
-                          <label className="text-[8px] font-black text-zinc-500 uppercase tracking-widest font-sans">Stack Audit Log</label>
-                          <pre className="p-3 bg-zinc-900 border border-zinc-850 text-[8px] text-zinc-400 overflow-x-auto select-all max-h-36 font-mono leading-normal whitespace-pre">
+                          <label className="text-[8px] font-black text-zinc-400 uppercase tracking-widest font-sans">Stack Audit Log</label>
+                          <pre className="p-3 bg-zinc-900 border border-zinc-800 text-[8px] text-zinc-400 overflow-x-auto select-all max-h-36 font-mono leading-normal whitespace-pre">
                             {diagnosticReport.stack}
                           </pre>
                         </div>
                       )}
                     </div>
                   ) : (
-                    <div className="text-center text-[10px] text-zinc-500 font-black uppercase tracking-wider font-sans">
+                    <div className="text-center text-[10px] text-zinc-400 font-black uppercase tracking-wider font-sans">
                       Diagnostics Idle. Click "Run Connection Test" below.
                     </div>
                   )}
@@ -4701,12 +4815,12 @@ function AppContent() {
               </div>
             </div>
 
-            <footer className="flex items-center gap-3 pt-2 border-t border-zinc-800">
+            <footer className="flex items-center gap-3 p-5 sm:p-6 pt-3 border-t border-zinc-800 shrink-0">
               <button
                 type="button"
                 onClick={handleGoogleAuthDiagnostics}
                 disabled={isDiagnosticRunning}
-                className="flex-1 py-3 bg-[#0055ff] hover:bg-[#0044cc] text-white text-[10px] font-black uppercase tracking-widest transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="min-h-[44px] flex-1 py-3 bg-[#0055ff] hover:bg-[#0044cc] text-white text-[10px] font-black uppercase tracking-widest transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 {isDiagnosticRunning ? (
                   <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
@@ -4717,8 +4831,8 @@ function AppContent() {
               </button>
               <button
                 type="button"
-                onClick={() => setShowDiagnosticModal(false)}
-                className="px-6 py-3 border border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-700 text-[10px] font-black uppercase tracking-widest transition-colors cursor-pointer"
+                onClick={handleCloseDiagnosticModal}
+                className="min-h-[44px] px-6 py-3 border border-zinc-800 text-zinc-300 hover:text-white hover:border-zinc-700 text-[10px] font-black uppercase tracking-widest transition-colors cursor-pointer"
               >
                 Dismiss
               </button>
@@ -4729,41 +4843,45 @@ function AppContent() {
 
       {expandedReviewImage && (
         <div 
+          role="dialog"
+          aria-modal="true"
+          aria-label="Review image preview"
           className="fixed inset-0 bg-black/95 z-[250] flex items-center justify-center p-4 animate-in fade-in duration-200 cursor-zoom-out"
-          onClick={() => setExpandedReviewImage(null)}
+          onClick={handleCloseReviewImage}
         >
           <button 
             type="button"
-            onClick={() => setExpandedReviewImage(null)}
-            className="absolute top-6 right-6 text-white hover:opacity-70 p-2 cursor-pointer z-[260]"
+            onClick={handleCloseReviewImage}
+            aria-label="Close"
+            className="absolute top-4 right-4 sm:top-6 sm:right-6 w-11 h-11 min-w-[44px] min-h-[44px] bg-zinc-900/90 hover:bg-zinc-800 text-white border border-zinc-700 rounded-full flex items-center justify-center cursor-pointer z-[260]"
             title="Close Lightbox"
           >
-            <X size={24} />
+            <X size={20} />
           </button>
-          <div className="relative max-w-4xl max-h-[85vh] flex items-center justify-center" onClick={e => e.stopPropagation()}>
+          <div className="relative max-w-4xl max-h-[85dvh] flex items-center justify-center" onClick={e => e.stopPropagation()}>
             <img 
               src={expandedReviewImage} 
               alt="Review snapshot zoom" 
-              className="max-w-full max-h-[80vh] object-contain border border-zinc-800" 
+              className="max-w-full max-h-[80dvh] object-contain border border-zinc-800" 
             />
           </div>
         </div>
       )}
 
       {/* Toast Notifications - Moved to Top Right to avoid ChatWidget overlap */}
-      <div className="fixed top-24 right-4 z-[200] flex flex-col gap-2 pointer-events-none">
+      <div className="fixed top-24 right-4 z-[200] flex flex-col gap-2 pointer-events-none max-w-[calc(100vw-2rem)]">
         {toasts.map(toast => {
           const dismiss = () => setToasts(prev => prev.filter(t => t.id !== toast.id));
           const content = typeof toast.message === 'function' ? toast.message(dismiss) : toast.message;
           return toast.type === 'quickBuy' ? (
-            <div key={toast.id} className="bg-[#020611] text-white p-4 border border-emerald-500 shadow-[0_0_30px_rgba(16,185,129,0.3)] animate-in slide-in-from-right slide-out-to-right fade-in pointer-events-auto min-w-[300px] rounded-xl overflow-hidden relative">
+            <div key={toast.id} className="bg-[#020611] text-white p-4 border border-emerald-500 shadow-[0_0_30px_rgba(16,185,129,0.3)] animate-in slide-in-from-right slide-out-to-right fade-in pointer-events-auto min-w-[260px] max-w-full rounded-xl overflow-hidden relative">
               <div className="absolute top-0 left-0 w-2 h-full bg-emerald-500"></div>
               {content}
             </div>
           ) : (
-            <div key={toast.id} className="bg-black text-white px-6 py-4 border border-[#0055ff] shadow-[0_0_20px_rgba(0,85,255,0.2)] animate-in slide-in-from-right fade-in pointer-events-auto min-w-[200px]">
+            <div key={toast.id} className="bg-black text-white px-5 py-3.5 border border-[#0055ff] shadow-[0_0_20px_rgba(0,85,255,0.2)] animate-in slide-in-from-right fade-in pointer-events-auto min-w-[200px] max-w-full">
               <div className="flex items-center gap-3">
-                <span className="w-1.5 h-1.5 bg-[#0055ff] animate-pulse"></span>
+                <span className="w-1.5 h-1.5 bg-[#0055ff] animate-pulse shrink-0"></span>
                 <div className="text-[10px] font-black uppercase tracking-widest">{content}</div>
               </div>
             </div>
